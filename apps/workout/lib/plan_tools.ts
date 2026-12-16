@@ -1,0 +1,231 @@
+// What Claude can read and change through the MCP, for one person (`owner`). Writes need a reason
+// and leave a Plan Change the app shows until it is seen. Runs under ddcore.runAs(owner).
+import { planSnapshot, workoutDTO, sessionDTO } from "./snapshot";
+import { nextWorkout } from "./rotation";
+import { mondayOf } from "./dates";
+
+const SYSTEM = { ignorePermissions: true } as any;
+
+/** A refusal the model should read and correct; anything else is a bug. */
+export const fail = (message: string): never => { throw Object.assign(new Error(message), { toolError: true }); };
+
+const EXERCISE_ID = /^[A-Za-z0-9_\-]{1,80}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CODE = /^[A-Za-z0-9_\-]{1,20}$/;
+
+function text(v: any, what: string, max: number, required = false): string | null {
+  if (v === undefined || v === null || v === "") {
+    if (required) fail(`${what} is required.`);
+    return null;
+  }
+  if (typeof v !== "string") fail(`${what} must be text.`);
+  const s = v.trim();
+  if (s.length > max) fail(`${what} is longer than ${max} characters.`);
+  if (required && !s) fail(`${what} is required.`);
+  return s || null;
+}
+
+function num(v: any, what: string, min: number, max: number, int = false): number | null {
+  if (v === undefined || v === null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max || (int && !Number.isInteger(n))) {
+    fail(`${what} must be ${int ? "a whole number" : "a number"} from ${min} to ${max}.`);
+  }
+  return n;
+}
+
+function reasonOf(args: any): string {
+  return text(args.reason, "reason (why this change, in Portuguese, for the person to read)", 500, true) as string;
+}
+
+function dateArg(v: any, what: string, fallback: string): string {
+  if (v === undefined || v === null || v === "") return fallback;
+  if (typeof v !== "string" || !DATE.test(v)) fail(`${what} must be a date YYYY-MM-DD.`);
+  return v;
+}
+
+function cleanItem(raw: any, i: number) {
+  const at = `items[${i}]`;
+  if (!raw || typeof raw !== "object") fail(`${at} must be an object.`);
+  const kind = raw.kind === undefined || raw.kind === null ? "strength" : raw.kind;
+  if (kind !== "strength" && kind !== "time") fail(`${at}.kind must be strength or time.`);
+  const exercise_id = text(raw.exercise_id, `${at}.exercise_id`, 80);
+  if (exercise_id && !EXERCISE_ID.test(exercise_id)) fail(`${at}.exercise_id must be the exact id the Free Exercise DB returned.`);
+  let images: string[] = [];
+  if (raw.images !== undefined && raw.images !== null) {
+    if (!Array.isArray(raw.images) || raw.images.length > 6) fail(`${at}.images must be a list of at most 6 addresses.`);
+    images = raw.images.map((u: any) => {
+      if (typeof u !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(u) || u.length > 500) fail(`${at}.images must hold https addresses.`);
+      return u;
+    });
+  }
+  const item = {
+    item_key: text(raw.item_key, `${at}.item_key`, 40),
+    exercise_id, images, kind,
+    name: text(raw.name, `${at}.name`, 140, true),
+    tips: text(raw.tips, `${at}.tips`, 1500),
+    sets: num(raw.sets, `${at}.sets`, 1, 20, true),
+    reps: raw.reps === undefined || raw.reps === null ? null : text(String(raw.reps), `${at}.reps`, 20),
+    load_kg: num(raw.load_kg, `${at}.load_kg`, 0, 1000),
+    rest_sec: num(raw.rest_sec, `${at}.rest_sec`, 0, 900, true),
+    minutes: num(raw.minutes, `${at}.minutes`, 1, 240, true),
+    notes: text(raw.notes, `${at}.notes`, 500),
+  };
+  if (kind === "strength" && !item.sets) fail(`${at}: a strength exercise needs sets.`);
+  if (kind === "time" && !item.minutes) fail(`${at}: a timed exercise needs minutes.`);
+  if (item.rest_sec === null) item.rest_sec = kind === "time" ? 0 : 90;
+  return item;
+}
+
+function findByCode(owner: string, code: string): any | null {
+  const rows = ddcore.db.getAll("Workout", { fields: ["id"], filters: [["user", "=", owner], ["code", "=", code]], limit: 1 } as any) as any[];
+  return rows.length ? ddcore.getDoc("Workout", rows[0].id, SYSTEM) : null;
+}
+
+function record(owner: string, workout: string | null, summary: string, reason: string, before: any, after: any) {
+  ddcore.newDoc("Plan Change", { user: owner, workout, summary: summary.slice(0, 140), reason, before, after } as any).insert(SYSTEM);
+}
+
+function rotationState(owner: string) {
+  return (ddcore.db.getAll("Workout", { fields: ["code", "sequence", "active"], filters: [["user", "=", owner]], orderBy: "sequence asc, code asc" } as any) as any[])
+    .map((w) => ({ code: w.code, sequence: w.sequence, active: !!w.active }));
+}
+
+// ---------------------------------------------------------------- reads
+
+export function getOverview(owner: string) {
+  const plan = planSnapshot(owner);
+  const next = nextWorkout(owner);
+  const open = ddcore.db.getAll("Workout Session", { fields: ["id"], filters: [["user", "=", owner], ["status", "=", "In Progress"]], limit: 1 } as any) as any[];
+  const recent = (ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", owner], ["status", "=", "Done"]], orderBy: "started_at desc", limit: 10,
+  } as any) as any[]).map((r) => summary(ddcore.getDoc("Workout Session", r.id, SYSTEM)));
+  const measurements = ddcore.db.getAll("Body Measurement", {
+    fields: ["date", "weight_kg", "waist_cm"], filters: [["user", "=", owner], ["date", ">=", ddcore.utils.addDays(ddcore.utils.nowdate(), -84)]], orderBy: "date asc",
+  } as any);
+  return {
+    today: ddcore.utils.nowdate(),
+    plan,
+    archived: rotationState(owner).filter((w) => !w.active).map((w) => w.code),
+    next_workout: next ? plan.workouts.find((w) => w.id === next)?.code ?? null : null,
+    open_session: open.length ? sessionDTO(ddcore.getDoc("Workout Session", open[0].id, SYSTEM)) : null,
+    recent_sessions: recent,
+    measurements,
+    weekly_frequency: weeklyFrequency(owner, 4),
+  };
+}
+
+/** Finished sessions per week (Monday to Sunday) for the last `weeks` weeks, this week last. */
+export function weeklyFrequency(owner: string, weeks: number) {
+  const thisMonday = mondayOf(ddcore.utils.nowdate());
+  const mondays = Array.from({ length: weeks }, (_, i) => ddcore.utils.addDays(thisMonday, -7 * (weeks - 1 - i)));
+  const rows = ddcore.db.getAll("Workout Session", {
+    fields: ["date"], filters: [["user", "=", owner], ["status", "=", "Done"], ["date", ">=", mondays[0]]],
+  } as any) as any[];
+  return mondays.map((week) => ({ week, sessions: rows.filter((r) => mondayOf(String(r.date)) === week).length }));
+}
+
+function summary(s: any) {
+  const sets = s.sets || [];
+  return {
+    date: s.date, workout_code: s.workout_code, workout_title: s.workout_title, status: s.status,
+    duration_min: s.duration_sec ? Math.round(s.duration_sec / 60) : null, difficulty: s.difficulty ?? null, note: s.note || null,
+    sets_done: sets.filter((r: any) => r.done).length, sets_planned: sets.length,
+  };
+}
+
+export function listSessions(owner: string, args: any) {
+  const to = dateArg(args.to, "to", ddcore.utils.nowdate());
+  const from = dateArg(args.from, "from", ddcore.utils.addDays(to, -30));
+  const rows = ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", owner], ["date", ">=", from], ["date", "<=", to]], orderBy: "started_at asc", limit: 200,
+  } as any) as any[];
+  return { from, to, sessions: rows.map((r) => sessionDTO(ddcore.getDoc("Workout Session", r.id, SYSTEM))) };
+}
+
+export function listMeasurements(owner: string, args: any) {
+  const to = dateArg(args.to, "to", ddcore.utils.nowdate());
+  const from = dateArg(args.from, "from", ddcore.utils.addDays(to, -365));
+  return {
+    from, to,
+    measurements: ddcore.db.getAll("Body Measurement", {
+      fields: ["date", "weight_kg", "waist_cm", "note"], filters: [["user", "=", owner], ["date", ">=", from], ["date", "<=", to]], orderBy: "date asc",
+    } as any),
+  };
+}
+
+export function listPlanChanges(owner: string, args: any) {
+  const limit = num(args.limit, "limit", 1, 100, true) ?? 20;
+  return {
+    changes: ddcore.db.getAll("Plan Change", {
+      fields: ["at", "summary", "reason", "before", "after", "seen"], filters: [["user", "=", owner]], orderBy: "at desc, creation desc", limit,
+    } as any),
+  };
+}
+
+// ---------------------------------------------------------------- writes
+
+export function upsertWorkout(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const code = text(args.code, "code", 20, true) as string;
+  if (!CODE.test(code)) fail("code must be letters, digits, - or _ (for example A, B, C).");
+  const title = text(args.title, "title", 140, true) as string;
+  const sequence = num(args.sequence, "sequence", 1, 99, true);
+  if (!Array.isArray(args.items) || !args.items.length || args.items.length > 20) fail("items must list 1 to 20 exercises.");
+  const items = args.items.map(cleanItem);
+  const existing = findByCode(owner, code);
+  const before = existing ? workoutDTO(existing) : null;
+
+  // Keep the item_key of an exercise that stays, so sessions under way still match their sets.
+  const old = existing ? [...(existing.items || [])] : [];
+  const used = new Set<string>();
+  for (const it of items) {
+    let match = it.item_key ? old.find((o: any) => o.item_key === it.item_key && !used.has(o.item_key)) : null;
+    if (!match) match = old.find((o: any) => !used.has(o.item_key) && (it.exercise_id ? o.exercise_id === it.exercise_id : o.name === it.name));
+    it.item_key = match ? match.item_key : null;
+    if (match) used.add(match.item_key);
+  }
+
+  const doc: any = existing || ddcore.newDoc("Workout", { user: owner, code } as any);
+  doc.title = title;
+  if (sequence !== null) doc.sequence = sequence;
+  else if (!existing) doc.sequence = rotationState(owner).reduce((m, w) => Math.max(m, w.sequence || 0), 0) + 1;
+  if (args.active !== undefined && args.active !== null) doc.active = args.active ? 1 : 0;
+  else if (!existing) doc.active = 1;
+  if (args.notes !== undefined) doc.notes = text(args.notes, "notes", 1000);
+  doc.items = items;
+  if (existing) doc.save(SYSTEM); else doc.insert(SYSTEM);
+  const after = workoutDTO(ddcore.getDoc("Workout", doc.id, SYSTEM));
+  record(owner, doc.id, `${existing ? "Treino atualizado" : "Treino criado"}: ${code} (${title})`, reason, before, after);
+  return { workout: after };
+}
+
+export function setRotation(owner: string, args: any) {
+  const reason = reasonOf(args);
+  if (!Array.isArray(args.codes) || !args.codes.length || args.codes.length > 20) fail("codes must list 1 to 20 workout codes, in order.");
+  const all = ddcore.db.getAll("Workout", { fields: ["id", "code"], filters: [["user", "=", owner]] } as any) as any[];
+  const byCode = new Map(all.map((w) => [w.code, w.id]));
+  const missing = args.codes.filter((c: any) => !byCode.has(c));
+  if (missing.length) fail(`unknown workout code: ${missing.join(", ")}. Create it with upsert_workout first.`);
+  if (new Set(args.codes).size !== args.codes.length) fail("codes must not repeat.");
+  const before = rotationState(owner);
+  args.codes.forEach((c: string, i: number) => {
+    ddcore.db.setValue("Workout", byCode.get(c) as string, "sequence", i + 1);
+    ddcore.db.setValue("Workout", byCode.get(c) as string, "active", 1);
+  });
+  for (const w of all) if (!args.codes.includes(w.code)) ddcore.db.setValue("Workout", w.id, "active", 0);
+  const after = rotationState(owner);
+  record(owner, null, `Nova ordem dos treinos: ${args.codes.join(", ")}`, reason, before, after);
+  return { rotation: after.filter((w) => w.active) };
+}
+
+export function archiveWorkout(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const code = text(args.code, "code", 20, true) as string;
+  const w = findByCode(owner, code);
+  if (!w) fail(`unknown workout code: ${code}.`);
+  const before = workoutDTO(w);
+  ddcore.db.setValue("Workout", w.id, "active", 0);
+  record(owner, w.id, `Treino arquivado: ${code} (${w.title})`, reason, before, { ...before, active: false });
+  return { archived: code };
+}

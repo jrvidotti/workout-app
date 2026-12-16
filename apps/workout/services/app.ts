@@ -1,0 +1,187 @@
+// The phone app's API (apps/workout/client/app). Trainees sign in with Google as Website Users and
+// reach these `portal: true` POST methods; every read and write uses ignorePermissions and is scoped
+// to the session user, who is never taken from the arguments.
+import { _ } from "@ddcore/sdk";
+import { traineeMethod, loadOwned } from "../lib/owned";
+import { nextWorkout } from "../lib/rotation";
+import { planSnapshot, sessionDTO } from "../lib/snapshot";
+import { parseInstant, siteStamp, siteDate, mondayOf } from "../lib/dates";
+
+const SYSTEM = { ignorePermissions: true } as any;
+const H = 3600 * 1000;
+const me = () => ddcore.session.user;
+
+function openSession(user: string): any | null {
+  const rows = ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", user], ["status", "=", "In Progress"]], orderBy: "started_at desc", limit: 1,
+  } as any) as any[];
+  return rows.length ? ddcore.getDoc("Workout Session", rows[0].id, SYSTEM) : null;
+}
+
+/** The caller's session named by `session` (its id) or, for one born offline on the phone, by `client_id`. */
+function sessionRef(args: any): any {
+  if (args.session) return loadOwned("Workout Session", args.session);
+  const clientId = String(args.client_id || "").trim();
+  const rows = clientId ? ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", me()], ["client_id", "=", clientId]], limit: 1,
+  } as any) as any[] : [];
+  if (!rows.length) ddcore.throw(_("{0} not found", [_("Workout Session")]), { type: "DoesNotExistError" });
+  return ddcore.getDoc("Workout Session", rows[0].id, SYSTEM);
+}
+
+function measurements(user: string, from?: string, to?: string) {
+  const filters: any[] = [["user", "=", user]];
+  if (from) filters.push(["date", ">=", from]);
+  if (to) filters.push(["date", "<=", to]);
+  return (ddcore.db.getAll("Body Measurement", {
+    fields: ["date", "weight_kg", "waist_cm", "note"], filters, orderBy: "date asc",
+  } as any) as any[]).map((m) => ({ date: m.date, weight_kg: m.weight_kg ?? null, waist_cm: m.waist_cm ?? null, note: m.note || null }));
+}
+
+export const overview = traineeMethod(() => {
+  const user = me();
+  const today = ddcore.utils.nowdate();
+  const monday = mondayOf(today);
+  const week = (ddcore.db.getAll("Workout Session", {
+    fields: ["date", "workout_code"], filters: [["user", "=", user], ["status", "=", "Done"], ["date", ">=", monday]],
+    orderBy: "date asc",
+  } as any) as any[]).map((s) => ({ date: s.date, code: s.workout_code }));
+  const changes = (ddcore.db.getAll("Plan Change", {
+    fields: ["id", "at", "summary", "reason"], filters: [["user", "=", user], ["seen", "=", 0]], orderBy: "at desc", limit: 10,
+  } as any) as any[]);
+  const open = openSession(user);
+  const u = ddcore.db.getAll("User", { fields: ["full_name", "email"], filters: [["id", "=", user]], limit: 1 } as any)[0] as any;
+  return {
+    me: { name: u?.full_name || user, email: u?.email || user },
+    plan: planSnapshot(user),
+    next: nextWorkout(user),
+    open: open ? sessionDTO(open) : null,
+    week,
+    measurements: measurements(user, ddcore.utils.addDays(today, -84)),
+    changes,
+  };
+});
+
+export const startSession = traineeMethod((args: any) => {
+  const user = me();
+  const clientId = String(args.client_id || "").trim();
+  if (!clientId) ddcore.throw(_("client_id is required"));
+  const same = ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", user], ["client_id", "=", clientId]], limit: 1,
+  } as any) as any[];
+  if (same.length) return sessionDTO(ddcore.getDoc("Workout Session", same[0].id, SYSTEM));
+  const w = loadOwned("Workout", args.workout);
+  const open = openSession(user);
+  if (open) {
+    ddcore.throw(_("Another workout is under way"), { extra: { code: "session_open", session: open.id } });
+  }
+  const now = Date.now();
+  let started = now;
+  if (args.started_at) {
+    started = parseInstant(args.started_at, "started_at");
+    if (started < now - 24 * H) ddcore.throw(_("The start time must be within the last 24 hours"));
+    // A phone whose clock runs ahead started now: refusing it would lose the whole offline session.
+    if (started > now) started = now;
+  }
+  const sets: any[] = [];
+  for (const i of w.items || []) {
+    const base = { item_key: i.item_key, exercise_id: i.exercise_id, name: i.name, kind: i.kind || "strength" };
+    if ((i.kind || "strength") === "time") {
+      sets.push({ ...base, set_no: 1, planned_reps: null, planned_load_kg: null });
+    } else {
+      for (let n = 1; n <= (i.sets || 0); n++) sets.push({ ...base, set_no: n, planned_reps: i.reps, planned_load_kg: i.load_kg });
+    }
+  }
+  const s = ddcore.newDoc("Workout Session", {
+    user, workout: w.id, workout_code: w.code, workout_title: w.title, client_id: clientId,
+    started_at: siteStamp(started), date: siteDate(started), status: "In Progress", sets,
+  } as any).insert(SYSTEM);
+  return sessionDTO(ddcore.getDoc("Workout Session", s.id, SYSTEM));
+});
+
+export const saveSession = traineeMethod((args: any) => {
+  const s = sessionRef(args);
+  if (s.status !== "In Progress") ddcore.throw(_("This workout is already closed"), { extra: { code: "session_closed" } });
+  const byKey = new Map<string, any>();
+  for (const r of s.sets || []) byKey.set(r.item_key + "#" + r.set_no, r);
+  for (const inc of Array.isArray(args.sets) ? args.sets : []) {
+    const row = byKey.get(String(inc.item_key) + "#" + Number(inc.set_no));
+    if (!row) continue;
+    for (const f of ["reps_done", "load_kg_done", "minutes_done"]) {
+      if (inc[f] !== undefined) row[f] = inc[f] === null || inc[f] === "" ? null : Number(inc[f]);
+    }
+    row.done = inc.done ? 1 : 0;
+    if (row.done) row.done_at = inc.done_at ? siteStamp(parseInstant(inc.done_at, "done_at")) : (row.done_at || ddcore.utils.now());
+    else row.done_at = null;
+  }
+  s.save(SYSTEM);
+  return sessionDTO(ddcore.getDoc("Workout Session", s.id, SYSTEM));
+});
+
+export const finishSession = traineeMethod((args: any) => {
+  const s = sessionRef(args);
+  if (s.status === "Done") return sessionDTO(s);
+  if (s.status !== "In Progress") ddcore.throw(_("This workout is already closed"), { extra: { code: "session_closed" } });
+  const d = Number(args.difficulty);
+  if (!Number.isInteger(d) || d < 1 || d > 5) ddcore.throw(_("Difficulty must be from 1 to 5"));
+  const startMs = Date.parse(s.started_at);
+  let end = Date.now();
+  if (args.finished_at) {
+    end = parseInstant(args.finished_at, "finished_at");
+    if (end > Date.now() + 5 * 60 * 1000) end = Date.now();
+  }
+  if (end < startMs) end = startMs;
+  s.status = "Done";
+  s.difficulty = d;
+  s.note = args.note ? String(args.note).slice(0, 2000) : s.note;
+  s.finished_at = siteStamp(end);
+  s.duration_sec = Math.round((end - startMs) / 1000);
+  s.save(SYSTEM);
+  return sessionDTO(ddcore.getDoc("Workout Session", s.id, SYSTEM));
+});
+
+export const abandonSession = traineeMethod((args: any) => {
+  const s = sessionRef(args);
+  if (s.status === "In Progress") {
+    s.status = "Abandoned";
+    s.save(SYSTEM);
+  }
+  return { ok: true };
+});
+
+export const getSession = traineeMethod((args: any) => sessionDTO(sessionRef(args)));
+
+export const listSessions = traineeMethod((args: any) => {
+  const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 200);
+  const rows = ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", me()], ["status", "=", "Done"]], orderBy: "started_at desc", limit,
+  } as any) as any[];
+  return rows.map((r) => sessionDTO(ddcore.getDoc("Workout Session", r.id, SYSTEM)));
+});
+
+export const saveMeasurement = traineeMethod((args: any) => {
+  const user = me();
+  const date = String(args.date || ddcore.utils.nowdate()).slice(0, 10);
+  const num = (v: any) => (v === undefined || v === null || v === "" ? null : Number(v));
+  const found = ddcore.db.getAll("Body Measurement", {
+    fields: ["id"], filters: [["user", "=", user], ["date", "=", date]], limit: 1,
+  } as any) as any[];
+  const doc: any = found.length
+    ? ddcore.getDoc("Body Measurement", found[0].id, SYSTEM)
+    : ddcore.newDoc("Body Measurement", { user, date } as any);
+  if (args.weight_kg !== undefined) doc.weight_kg = num(args.weight_kg);
+  if (args.waist_cm !== undefined) doc.waist_cm = num(args.waist_cm);
+  if (args.note !== undefined) doc.note = args.note || null;
+  if (found.length) doc.save(SYSTEM); else doc.insert(SYSTEM);
+  return { date, weight_kg: doc.weight_kg ?? null, waist_cm: doc.waist_cm ?? null, note: doc.note || null };
+});
+
+export const listMeasurements = traineeMethod((args: any) => measurements(me(), args.from, args.to));
+
+export const markChangesSeen = traineeMethod((args: any) => {
+  const user = me();
+  for (const id of Array.isArray(args.ids) ? args.ids : []) {
+    if (ddcore.db.getValue("Plan Change", id, "user") === user) ddcore.db.setValue("Plan Change", id, "seen", 1);
+  }
+  return { ok: true };
+});

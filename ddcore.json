@@ -1,0 +1,61 @@
+{
+  "dsn": "postgres://workout:workout@localhost:5432/workout?sslmode=disable",
+  "apps": [
+    "apps/workout"
+  ],
+  "ddcore": ">=0.33.0 <0.34.0",
+  "port": 8097,
+  "workers": 2,
+  "scheduler": false,
+  "lang": "pt-BR",
+  "currency": "BRL",
+  "currencyPrecision": null,
+  "rounding": "",
+  "timezone": "America/Cuiaba",
+  "dataDir": "",
+  "exportMaxRows": 0,
+  "importMaxRows": 0,
+  "auth": {
+    "sessionDays": 30,
+    "apiKeyDays": 0,
+    "minPasswordLength": 8,
+    "maxLoginAttempts": 5,
+    "lockoutMinutes": 15,
+    "resetMinutes": 60,
+    "inviteHours": 72,
+    "secureCookie": null,
+    "selfServiceApiKeys": null,
+    "emailCode": {},
+    "sso": {
+      "google": {
+        "errorRedirect": "/treino/entrar"
+      }
+    }
+  },
+  "ops": {
+    "windowMinutes": 15,
+    "queueBacklog": 100,
+    "queueAgeSeconds": 300,
+    "jobFailures": 5,
+    "errorLogEntries": 20,
+    "readyTimeoutMs": 2000,
+    "slowRequestMs": 2000,
+    "jobRetentionDays": 7,
+    "jobRetentionFailedDays": 30,
+    "webhookRetentionDays": 30,
+    "auditRetentionDays": 0,
+    "backupMaxAgeHours": 0
+  },
+  "portal": {
+    "writesPerHour": 0,
+    "uploadsPerHour": 0,
+    "maxUploadMB": 0
+  },
+  "url": "",
+  "trustProxy": false,
+  "login": {
+    "notice": "",
+    "demoUser": "",
+    "demoPassword": ""
+  }
+}

@@ -1,0 +1,24 @@
+# Postgres for local development, matching the dsn in ddcore.json.
+#   docker compose up -d     start it
+#   docker compose down      stop it (docker compose down -v also deletes the data)
+# Not for production: see https://ddcore.dev/guide/deployment
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: "workout"
+      POSTGRES_PASSWORD: "workout"
+      POSTGRES_DB: "workout"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workout -d workout"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

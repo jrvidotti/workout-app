@@ -1,0 +1,121 @@
+import "@ddcore/sdk/test";
+import { serve } from "./mcp";
+import { create, revoke } from "./tokens";
+import { PROTOCOL_VERSIONS, mcpLimits } from "../lib/mcp";
+import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
+
+// Claude's connector calls the endpoint as Guest, with the person's token in the path.
+
+const call = (fn: any, args: any = {}) => (fn.fn ?? fn.handler ?? fn)(args, {});
+const post = (body: any, token: string): string => ddcore.test.asUser("Guest", () =>
+  ((serve as any).fn ?? (serve as any).handler ?? serve)({}, {
+    request: { rawBody: typeof body === "string" ? body : JSON.stringify(body), pathTail: token, headers: {} },
+  }));
+let TOKEN = "";
+const rpc = (method: string, params?: any, token = TOKEN): any => JSON.parse(post({ jsonrpc: "2.0", id: 1, method, params }, token));
+const tool = (name: string, args: any = {}, token = TOKEN): any => rpc("tools/call", { name, arguments: args }, token).result;
+const ok = (name: string, args: any = {}, token = TOKEN): any => {
+  const r = tool(name, args, token);
+  if (r.isError) throw new Error(r.content[0].text);
+  return r.structuredContent;
+};
+const tokenFor = (email: string): any => ddcore.test.asUser(email, () => call(create, { label: "Claude" }));
+
+const ITEM = {
+  exercise_id: "Barbell_Squat", name: "Agachamento livre", tips: "Desça até a paralela.", kind: "strength",
+  sets: 4, reps: "8-10", load_kg: 50, rest_sec: 120,
+  images: ["https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Squat/0.jpg"],
+};
+
+describe("workout MCP server", () => {
+  beforeEach(() => { trainee("m@x.com"); TOKEN = tokenFor("m@x.com").token; mcpLimits.perMinute = 300; });
+
+  it("answers only to a live token", () => {
+    expect(() => post({ jsonrpc: "2.0", id: 1, method: "ping" }, "wrong-token-wrong-token-wrong")).toThrow();
+    expect(() => post({ jsonrpc: "2.0", id: 1, method: "ping" }, "")).toThrow();
+    const t = tokenFor("m@x.com");
+    expect(rpc("ping", undefined, t.token).result).toEqual({});
+    ddcore.test.asUser("m@x.com", () => call(revoke, { id: t.id }));
+    expect(() => post({ jsonrpc: "2.0", id: 1, method: "ping" }, t.token)).toThrow();
+  });
+
+  it("negotiates the protocol, gives instructions and lists the seven tools", () => {
+    const init = rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }).result;
+    expect(init.protocolVersion).toBe("2025-06-18");
+    expect(init.instructions).toContain("Free Exercise DB");
+    expect(rpc("initialize", { protocolVersion: "1999-01-01" }).result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
+    const names = rpc("tools/list").result.tools.map((t: any) => t.name).sort();
+    expect(names).toEqual(["archive_workout", "get_overview", "list_measurements", "list_plan_changes", "list_sessions", "set_rotation", "upsert_workout"]);
+  });
+
+  it("refuses a write without a reason or with a bad exercise id", () => {
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", sequence: 1, items: [ITEM] }).isError).toBe(true);
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", sequence: 1, items: [{ ...ITEM, exercise_id: "../x" }], reason: "início" }).isError).toBe(true);
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", sequence: 1, items: [{ ...ITEM, images: ["http://evil/x.jpg"] }], reason: "início" }).isError).toBe(true);
+    expect(ddcore.db.count("Workout", [["user", "=", "m@x.com"]] as any)).toBe(0);
+  });
+
+  it("creates and updates a workout, keeping item keys and recording each change", () => {
+    const first = ok("upsert_workout", { code: "A", title: "Pernas", sequence: 1, items: [ITEM, { name: "Esteira", kind: "time", minutes: 10 }], reason: "plano inicial" });
+    const w = ddcore.getDoc("Workout", first.workout.id, SYSTEM) as any;
+    expect(w.user).toBe("m@x.com");
+    expect(w.items.length).toBe(2);
+    const squatKey = w.items[0].item_key;
+    let changes = ok("list_plan_changes", {}).changes;
+    expect(changes.length).toBe(1);
+    expect(changes[0].reason).toBe("plano inicial");
+    expect(changes[0].before).toBe(null);
+    expect(changes[0].after.code).toBe("A");
+
+    ok("upsert_workout", { code: "A", title: "Pernas", sequence: 1, items: [{ name: "Esteira", kind: "time", minutes: 12 }, { ...ITEM, load_kg: 55 }], reason: "subiu a carga" });
+    const w2 = ddcore.getDoc("Workout", first.workout.id, SYSTEM) as any;
+    expect(w2.items[1].item_key).toBe(squatKey);
+    expect(w2.items[1].load_kg).toBe(55);
+    changes = ok("list_plan_changes", {}).changes;
+    expect(changes.length).toBe(2);
+    expect(changes[0].before.items.length).toBe(2);
+  });
+
+  it("sets the rotation and archives", () => {
+    ok("upsert_workout", { code: "A", title: "A", sequence: 1, items: [ITEM], reason: "r" });
+    ok("upsert_workout", { code: "B", title: "B", sequence: 2, items: [ITEM], reason: "r" });
+    ok("upsert_workout", { code: "C", title: "C", sequence: 3, items: [ITEM], reason: "r" });
+    ok("set_rotation", { codes: ["C", "A"], reason: "foco" });
+    const rows = ddcore.db.getAll("Workout", { fields: ["code", "sequence", "active"], filters: [["user", "=", "m@x.com"]], orderBy: "code asc" } as any) as any[];
+    expect(rows.map((r) => [r.code, r.sequence, !!r.active])).toEqual([["A", 2, true], ["B", 2, false], ["C", 1, true]]);
+    expect(tool("set_rotation", { codes: ["Z"], reason: "x" }).isError).toBe(true);
+    ok("archive_workout", { code: "A", reason: "fim" });
+    expect(ok("get_overview").plan.workouts.map((w: any) => w.code)).toEqual(["C"]);
+  });
+
+  it("gives the frequency of the last 4 weeks, this week last", () => {
+    const today = ddcore.utils.nowdate();
+    const done = (date: string, cid: string, status = "Done") => ddcore.newDoc("Workout Session", {
+      user: "m@x.com", client_id: cid, status, date, started_at: date + " 08:00:00",
+    } as any).insert(SYSTEM);
+    done(today, "f1");
+    done(ddcore.utils.addDays(today, -7), "f2");
+    done(ddcore.utils.addDays(today, -7), "f3");
+    done(ddcore.utils.addDays(today, -7), "f4", "Abandoned");
+    done(ddcore.utils.addDays(today, -60), "f5");
+    const f = ok("get_overview").weekly_frequency;
+    expect(f.length).toBe(4);
+    expect(f.map((w: any) => w.sessions)).toEqual([0, 0, 2, 1]);
+    expect(f[3].week <= today).toBe(true);
+  });
+
+  it("never shows another person's data", () => {
+    trainee("o@x.com");
+    workout("o@x.com", "X", 1);
+    ddcore.newDoc("Body Measurement", { user: "o@x.com", date: "2026-01-01", weight_kg: 70 } as any).insert(SYSTEM);
+    const o = ok("get_overview");
+    expect(o.plan.workouts).toEqual([]);
+    expect(ok("list_measurements", { from: "2020-01-01" }).measurements).toEqual([]);
+  });
+
+  it("limits the calls per minute", () => {
+    mcpLimits.perMinute = 3;
+    rpc("ping"); rpc("ping"); rpc("ping");
+    expect(() => rpc("ping")).toThrow();
+  });
+});
