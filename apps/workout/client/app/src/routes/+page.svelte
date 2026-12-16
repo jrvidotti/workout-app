@@ -7,7 +7,7 @@
 	import ChangeNotice from '$lib/components/ChangeNotice.svelte';
 	import LineChart from '$lib/components/LineChart.svelte';
 	import { activityLabel } from '$lib/cardio';
-	import { localToday, planLine, weekOf } from '$lib/format';
+	import { dayMark, localToday, planLine, weekOf } from '$lib/format';
 	import type { Workout } from '$lib/types';
 
 	const ov = $derived(app.overview);
@@ -129,7 +129,7 @@
 										? 'border-2 border-ink'
 										: 'bg-ground text-muted'}"
 							aria-label="{d.date}{said ? `: ${said}` : ''}"
-							>{#if d.codes.length}{d.codes.join('')}{:else if d.cardio.length}<HeartPulse size={18} />{:else}·{/if}</span
+							>{#if d.codes.length}{dayMark(d.codes)}{:else if d.cardio.length}<HeartPulse size={18} />{:else}·{/if}</span
 						>
 						<span class="h-1.5 w-1.5 rounded-full {d.codes.length && d.cardio.length ? 'bg-cardio' : ''}" aria-hidden="true"></span>
 					</li>

@@ -59,3 +59,9 @@ export function duration(sec: number | null): string {
 }
 
 export const DIFFICULTY = ['Muito fácil', 'Fácil', 'Na medida', 'Difícil', 'Muito difícil'];
+
+/** What fits in a day's circle: each workout code once, or a count when there are more than two. */
+export function dayMark(codes: string[]): string {
+	const unique = [...new Set(codes)];
+	return unique.length > 2 ? String(unique.length) : unique.join('');
+}

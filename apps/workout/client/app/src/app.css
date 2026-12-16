@@ -27,6 +27,7 @@
 		color: var(--color-ink);
 		font-family: var(--font-sans);
 		-webkit-tap-highlight-color: transparent;
+		overflow-x: clip;
 	}
 	:focus-visible {
 		outline: 2px solid var(--color-accent);
@@ -51,4 +52,12 @@
 		animation: none !important;
 		transition: none !important;
 	}
+}
+
+/* Outside any layer so no utility can shrink it: Safari on the iPhone zooms in
+   when a field under 16 px gets focus, and the page stays zoomed afterwards. */
+input,
+select,
+textarea {
+	font-size: max(16px, 1em);
 }
