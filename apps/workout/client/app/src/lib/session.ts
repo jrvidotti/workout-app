@@ -20,10 +20,14 @@ export interface LocalSession {
 
 export type SetPatch = Partial<Pick<SessionSet, 'reps_done' | 'load_kg_done' | 'minutes_done'>>;
 
-/** The reps of "8" or of the low end of "8-10" / "8 a 10"; nothing from "30 s" or other text. */
+/** The reps of "8", of the low end of "8-10" / "8 a 10", and of the number before words such as
+ *  "8 cada perna" or "12 passos"; nothing from a duration ("30 s", "30 s cada lado", "1 min") or text
+ *  that does not start with a number. */
 export function plannedReps(text: string | null | undefined): number | null {
-	const m = /^\s*(\d+)\s*(?:(?:-|–|a)\s*\d+\s*)?$/.exec(text ?? '');
-	return m ? Number(m[1]) : null;
+	const m = /^\s*(\d+)\s*(?:(?:-|–|a)\s*\d+\s*)?(.*)$/i.exec(text ?? '');
+	if (!m) return null;
+	if (/^(?:s|seg|segs|segundos?|min|mins|minutos?|h|horas?)\b/i.test(m[2])) return null;
+	return Number(m[1]);
 }
 
 function uuid(): string {

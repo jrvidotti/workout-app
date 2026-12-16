@@ -187,4 +187,21 @@ describe('session', () => {
 		expect(plannedReps('30 s')).toBeNull();
 		expect(plannedReps(null)).toBeNull();
 	});
+
+	it('plannedReps reads the number before words like "cada perna", and still nothing from a duration', () => {
+		expect(plannedReps('8 cada perna')).toBe(8);
+		expect(plannedReps('10 cada lado')).toBe(10);
+		expect(plannedReps('12 cada braço')).toBe(12);
+		expect(plannedReps('12 passos')).toBe(12);
+		expect(plannedReps('8-10 cada perna')).toBe(8);
+		expect(plannedReps(' 15 ')).toBe(15);
+		expect(plannedReps('40 s')).toBeNull();
+		expect(plannedReps('30 s cada lado')).toBeNull();
+		expect(plannedReps('45s')).toBeNull();
+		expect(plannedReps('30 seg')).toBeNull();
+		expect(plannedReps('1 min')).toBeNull();
+		expect(plannedReps('2 minutos')).toBeNull();
+		expect(plannedReps('até a falha')).toBeNull();
+		expect(plannedReps('')).toBeNull();
+	});
 });
