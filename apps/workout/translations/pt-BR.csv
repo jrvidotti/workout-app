@@ -1,0 +1,8 @@
+This is not yours,,# apps/workout/lib/owned.ts:24
+This is only for trainees,,# apps/workout/lib/owned.ts:34
+Trainee,,# workout role
+User,,# apps/workout/lib/owned.ts:11
+Workout,,# workout app
+You can only write your own records,,# apps/workout/lib/owned.ts:11
+{0} is required,,# apps/workout/lib/owned.ts:18
+{0} not found,,# apps/workout/lib/owned.ts:20
