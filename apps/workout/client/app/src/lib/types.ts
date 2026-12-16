@@ -35,7 +35,7 @@ export interface SessionSet {
 	set_no: number;
 	planned_reps: string | null;
 	planned_load_kg: number | null;
-	reps_done: string | null;
+	reps_done: number | null;
 	load_kg_done: number | null;
 	minutes_done: number | null;
 	done: boolean;
@@ -77,7 +77,8 @@ export interface PlanChange {
 export interface Overview {
 	me: { name: string; email: string };
 	plan: { workouts: Workout[] };
-	next: Workout | null;
+	/** The id of the next workout in the rotation. */
+	next: string | null;
 	open: Session | null;
 	week: { date: string; code: string }[];
 	measurements: Measurement[];

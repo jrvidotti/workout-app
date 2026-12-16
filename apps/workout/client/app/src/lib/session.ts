@@ -1,0 +1,121 @@
+// The session in progress, as the phone keeps it. It is born here (with or without signal) with the
+// same rows the server makes in startSession — one per planned set, keyed by item_key and set_no, one
+// for a timed item — so every save can be matched row by row whatever happens to the plan meanwhile.
+import type { Item, Session, SessionSet, Workout } from './types.ts';
+
+export interface LocalSession {
+	client_id: string;
+	/** The server's id once startSession answered; until then the server knows it by client_id. */
+	id: string | null;
+	workout: string;
+	workout_code: string;
+	workout_title: string;
+	started_at: string;
+	/** The plan's items when the session started, for photos, rest and tips. */
+	items: Item[];
+	sets: SessionSet[];
+	/** The rest running now: it ends at `endsAt` (ms) whatever the screen did meanwhile. */
+	rest: { endsAt: number; item_key: string } | null;
+}
+
+export type SetPatch = Partial<Pick<SessionSet, 'reps_done' | 'load_kg_done' | 'minutes_done'>>;
+
+/** The reps of "8" or of the low end of "8-10" / "8 a 10"; nothing from "30 s" or other text. */
+export function plannedReps(text: string | null | undefined): number | null {
+	const m = /^\s*(\d+)\s*(?:(?:-|–|a)\s*\d+\s*)?$/.exec(text ?? '');
+	return m ? Number(m[1]) : null;
+}
+
+function uuid(): string {
+	if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+	return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+		const r = (Math.random() * 16) | 0;
+		return (c === 'x' ? r : (r & 3) | 8).toString(16);
+	});
+}
+
+function plannedRows(items: Item[]): SessionSet[] {
+	const rows: SessionSet[] = [];
+	for (const i of items) {
+		const base = {
+			item_key: i.item_key, exercise_id: i.exercise_id, name: i.name, kind: i.kind,
+			reps_done: null, load_kg_done: null, minutes_done: null, done: false, done_at: null
+		};
+		if (i.kind === 'time') rows.push({ ...base, set_no: 1, planned_reps: null, planned_load_kg: null });
+		else for (let n = 1; n <= (i.sets ?? 0); n++) rows.push({ ...base, set_no: n, planned_reps: i.reps, planned_load_kg: i.load_kg });
+	}
+	return rows;
+}
+
+export function newLocalSession(w: Workout, now: number): LocalSession {
+	const items = structuredClone(w.items);
+	return {
+		client_id: uuid(), id: null, workout: w.id, workout_code: w.code, workout_title: w.title,
+		started_at: new Date(now).toISOString(), items, sets: plannedRows(items), rest: null
+	};
+}
+
+/** A session the server already has (reopened from `overview.open`), with the plan items to show it. */
+export function fromServer(s: Session, items: Item[]): LocalSession {
+	return {
+		client_id: s.client_id, id: s.id, workout: s.workout ?? '', workout_code: s.workout_code ?? '',
+		workout_title: s.workout_title ?? '', started_at: s.started_at ?? new Date().toISOString(),
+		items: structuredClone(items), sets: structuredClone(s.sets), rest: null
+	};
+}
+
+const itemOf = (s: LocalSession, key: string) => s.items.find((i) => i.item_key === key);
+
+function done(s: LocalSession, r: SessionSet, now: number, patch?: SetPatch): SessionSet {
+	const base: SessionSet = r.done
+		? r
+		: {
+				...r,
+				reps_done: r.kind === 'time' ? null : plannedReps(r.planned_reps),
+				load_kg_done: r.kind === 'time' ? null : r.planned_load_kg,
+				minutes_done: r.kind === 'time' ? (itemOf(s, r.item_key)?.minutes ?? null) : null,
+				done: true,
+				done_at: new Date(now).toISOString()
+			};
+	return { ...base, ...(patch ?? {}) };
+}
+
+/** Marks one set done with the plan, or with what was really done (`patch`). */
+export function markSet(s: LocalSession, item_key: string, set_no: number, patch?: SetPatch, now = Date.now()): LocalSession {
+	return {
+		...s,
+		sets: s.sets.map((r) => (r.item_key === item_key && r.set_no === set_no ? done(s, r, now, patch) : r))
+	};
+}
+
+export function unmarkSet(s: LocalSession, item_key: string, set_no: number): LocalSession {
+	return {
+		...s,
+		sets: s.sets.map((r) =>
+			r.item_key === item_key && r.set_no === set_no
+				? { ...r, reps_done: null, load_kg_done: null, minutes_done: null, done: false, done_at: null }
+				: r
+		)
+	};
+}
+
+/** "Concluir tudo": every pending set as planned; sets already marked keep what was recorded. */
+export function completeAll(s: LocalSession, now = Date.now()): LocalSession {
+	return { ...s, rest: null, sets: s.sets.map((r) => (r.done ? r : done(s, r, now))) };
+}
+
+export const hasProgress = (s: LocalSession) => s.sets.some((r) => r.done);
+
+/** The session's reference for the server: its id once known, else its client_id. */
+export const ref = (s: LocalSession): { session: string } | { client_id: string } =>
+	s.id ? { session: s.id } : { client_id: s.client_id };
+
+export function toSaveArgs(s: LocalSession): object {
+	return {
+		...ref(s),
+		sets: s.sets.map((r) => ({
+			item_key: r.item_key, set_no: r.set_no, reps_done: r.reps_done, load_kg_done: r.load_kg_done,
+			minutes_done: r.minutes_done, done: r.done, done_at: r.done_at
+		}))
+	};
+}

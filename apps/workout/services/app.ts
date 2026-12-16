@@ -18,6 +18,17 @@ function openSession(user: string): any | null {
   return rows.length ? ddcore.getDoc("Workout Session", rows[0].id, SYSTEM) : null;
 }
 
+/** The caller's session named by `session` (its id) or, for one born offline on the phone, by `client_id`. */
+function sessionRef(args: any): any {
+  if (args.session) return loadOwned("Workout Session", args.session);
+  const clientId = String(args.client_id || "").trim();
+  const rows = clientId ? ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", me()], ["client_id", "=", clientId]], limit: 1,
+  } as any) as any[] : [];
+  if (!rows.length) ddcore.throw(_("{0} not found", [_("Workout Session")]), { type: "DoesNotExistError" });
+  return ddcore.getDoc("Workout Session", rows[0].id, SYSTEM);
+}
+
 function measurements(user: string, from?: string, to?: string) {
   const filters: any[] = [["user", "=", user]];
   if (from) filters.push(["date", ">=", from]);
@@ -89,7 +100,7 @@ export const startSession = traineeMethod((args: any) => {
 });
 
 export const saveSession = traineeMethod((args: any) => {
-  const s = loadOwned("Workout Session", args.session);
+  const s = sessionRef(args);
   if (s.status !== "In Progress") ddcore.throw(_("This workout is already closed"), { extra: { code: "session_closed" } });
   const byKey = new Map<string, any>();
   for (const r of s.sets || []) byKey.set(r.item_key + "#" + r.set_no, r);
@@ -108,7 +119,7 @@ export const saveSession = traineeMethod((args: any) => {
 });
 
 export const finishSession = traineeMethod((args: any) => {
-  const s = loadOwned("Workout Session", args.session);
+  const s = sessionRef(args);
   if (s.status === "Done") return sessionDTO(s);
   if (s.status !== "In Progress") ddcore.throw(_("This workout is already closed"), { extra: { code: "session_closed" } });
   const d = Number(args.difficulty);
@@ -130,7 +141,7 @@ export const finishSession = traineeMethod((args: any) => {
 });
 
 export const abandonSession = traineeMethod((args: any) => {
-  const s = loadOwned("Workout Session", args.session);
+  const s = sessionRef(args);
   if (s.status === "In Progress") {
     s.status = "Abandoned";
     s.save(SYSTEM);
@@ -138,7 +149,7 @@ export const abandonSession = traineeMethod((args: any) => {
   return { ok: true };
 });
 
-export const getSession = traineeMethod((args: any) => sessionDTO(loadOwned("Workout Session", args.session)));
+export const getSession = traineeMethod((args: any) => sessionDTO(sessionRef(args)));
 
 export const listSessions = traineeMethod((args: any) => {
   const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 200);

@@ -72,9 +72,13 @@ async function send(path: string, body: unknown) {
 	return { res, json };
 }
 
-/** `workout.services.app.<method>` without redirecting: the queue decides what a refusal means. */
+/** `overview` → workout.services.app.overview; `tokens.create` → workout.services.tokens.create. */
+export const methodPath = (method: string) =>
+	`/api/method/workout.services.${method.includes('.') ? method : `app.${method}`}`;
+
+/** Calls a method without redirecting: the queue decides what a refusal means. */
 export async function request<T>(method: string, args?: object): Promise<T> {
-	const { res, json } = await send(`/api/method/workout.services.app.${method}`, args);
+	const { res, json } = await send(methodPath(method), args);
 	if (res.status === 401 || res.status === 403 || json?.error?.type === 'AuthenticationError') throw new SessionExpired();
 	if (TRANSIENT.has(res.status)) throw new Offline(`Servidor indisponível (${res.status})`);
 	const isDdcore = json !== null && typeof json === 'object' && (res.ok || typeof json.error?.type === 'string');

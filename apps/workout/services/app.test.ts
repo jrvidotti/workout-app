@@ -118,6 +118,27 @@ describe("saveSession and finishSession", () => {
   });
 });
 
+describe("a session born offline", () => {
+  it("is saved and finished by its client_id, never another trainee's", () => {
+    const { a } = setup();
+    trainee("o@x.com");
+    as("s@x.com", () => {
+      const s = call(startSession, { workout: a.id, client_id: "off-1", started_at: iso(H) });
+      const key = s.sets[0].item_key;
+      const saved = call(saveSession, { client_id: "off-1", sets: [{ item_key: key, set_no: 1, reps_done: 9, done: true }] });
+      expect(saved.id).toBe(s.id);
+      expect(saved.sets[0].reps_done).toBe(9);
+      const done = call(finishSession, { client_id: "off-1", difficulty: 3 });
+      expect(done.status).toBe("Done");
+      expect(done.duration_sec > 3500).toBe(true);
+    });
+    as("o@x.com", () => {
+      expect(() => call(saveSession, { client_id: "off-1", sets: [] })).toThrow();
+      expect(() => call(finishSession, { client_id: "off-1", difficulty: 3 })).toThrow();
+    });
+  });
+});
+
 describe("overview with an empty plan", () => {
   it("has no next workout", () => {
     trainee("e@x.com");

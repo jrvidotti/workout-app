@@ -90,4 +90,23 @@ describe('queue', () => {
 		const second = await freshQueue();
 		expect(second.queue.pending()).toEqual([{ method: 'saveSession', args: { a: 1 }, key: 'save:S1' }]);
 	});
+
+	it('a flush asked for while another runs is not lost', async () => {
+		const { queue } = await freshQueue();
+		let online = false;
+		const sent: string[] = [];
+		vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+			if (!online) throw new TypeError('Failed to fetch');
+			sent.push(url);
+			return ok();
+		}));
+		queue.enqueue({ method: 'saveSession', args: {}, key: 'save:S1' });
+		const first = queue.flush();
+		online = true;
+		queue.enqueue({ method: 'finishSession', args: {}, key: 'finish:S1' });
+		await queue.flush();
+		await first;
+		expect(sent).toHaveLength(2);
+		expect(queue.pending()).toHaveLength(0);
+	});
 });

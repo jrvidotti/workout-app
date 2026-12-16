@@ -24,6 +24,7 @@ function create() {
 	const droppedOps: { op: Op; error: string }[] = [];
 	const listeners = new Set<(n: number) => void>();
 	let running: Promise<void> | null = null;
+	let again = false;
 
 	function persist() {
 		writeJSON(STORAGE_KEY, ops.length ? ops : null);
@@ -60,9 +61,23 @@ function create() {
 			else ops.push(op);
 			persist();
 		},
-		/** Sends what is pending, in order; concurrent calls share one run. */
+		/** Sends what is pending, in order. A call during a run shares it and makes it go round once more,
+		 *  so an op enqueued meanwhile (or a network that just came back) is not left waiting. */
 		flush(): Promise<void> {
-			running ??= run().finally(() => (running = null));
+			if (running) {
+				again = true;
+				return running;
+			}
+			running = (async () => {
+				try {
+					do {
+						again = false;
+						await run();
+					} while (again);
+				} finally {
+					running = null;
+				}
+			})();
 			return running;
 		},
 		pending(): Op[] {
