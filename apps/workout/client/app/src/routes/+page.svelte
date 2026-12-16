@@ -127,7 +127,10 @@
 
 		<LineChart points={weight} label="Peso" unit="kg" />
 		<LineChart points={waist} label="Cintura" unit="cm" />
-		<a href={resolve('/medidas')} class="flex h-12 items-center justify-center rounded-xl border border-line font-medium">Lançar medidas</a>
+		<div class="grid grid-cols-2 gap-2">
+			<a href={resolve('/medidas')} class="flex h-12 items-center justify-center rounded-xl border border-line font-medium">Lançar medidas</a>
+			<a href={resolve('/musculos')} class="flex h-12 items-center justify-center rounded-xl border border-line font-medium">Grupos musculares</a>
+		</div>
 	{:else if app.offline}
 		<p class="text-muted">Sem conexão. Abra o app com internet uma vez para guardar seu plano.</p>
 	{/if}

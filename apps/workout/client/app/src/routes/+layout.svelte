@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { ChartLine, History, House, User } from '@lucide/svelte';
+	import { ChartLine, History, House, Ruler, User } from '@lucide/svelte';
 	import { app } from '$lib/app.svelte';
 
 	let { children } = $props();
@@ -11,7 +11,8 @@
 	const tabs = [
 		{ href: '/', label: 'Início', icon: House },
 		{ href: '/historico', label: 'Histórico', icon: History },
-		{ href: '/medidas', label: 'Medidas', icon: ChartLine },
+		{ href: '/medidas', label: 'Medidas', icon: Ruler },
+		{ href: '/evolucao', label: 'Evolução', icon: ChartLine },
 		{ href: '/perfil', label: 'Perfil', icon: User }
 	] as const;
 
@@ -63,7 +64,7 @@
 
 {#if !outside && !focused}
 	<nav class="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
-		<ul class="mx-auto grid max-w-md grid-cols-4">
+		<ul class="mx-auto grid max-w-md grid-cols-5">
 			{#each tabs as t (t.href)}
 				<li>
 					<a

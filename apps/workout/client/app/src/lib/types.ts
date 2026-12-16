@@ -15,6 +15,9 @@ export interface Item {
 	rest_sec: number | null;
 	minutes: number | null;
 	notes: string | null;
+	/** Free Exercise DB muscle names; missing on an older server or an exercise saved before them. */
+	primary_muscles?: string[];
+	secondary_muscles?: string[];
 }
 
 export interface Workout {
@@ -85,4 +88,44 @@ export interface Overview {
 	changes: PlanChange[];
 	/** Loads by set number from each exercise's newest finished session; missing on an older server. */
 	last_loads?: Record<string, (number | null)[]>;
+	profile?: Profile;
+	muscles?: MuscleBalance;
+}
+
+export type Sex = 'male' | 'female';
+export type FitnessLevel = 'sedentary' | 'beginner' | 'intermediate' | 'advanced';
+export type DailyRoutine = 'seated' | 'on_feet' | 'physical';
+
+export interface Profile {
+	birth_date: string | null;
+	age: number | null;
+	sex: Sex | null;
+	height_cm: number | null;
+	fitness_level: FitnessLevel | null;
+	daily_routine: DailyRoutine | null;
+	training_days: number | null;
+	notes: string | null;
+	bmi: number | null;
+	bmi_date: string | null;
+}
+
+export interface MuscleRow {
+	muscle: string;
+	/** Weighted sets: each set counts 1 for a primary muscle and 0.5 for a secondary one. */
+	sets: number;
+	/** Percent of the weighted sets, one decimal. */
+	share: number;
+}
+
+export interface MuscleBalance {
+	workouts: { code: string; title: string; muscles: MuscleRow[] }[];
+	total: MuscleRow[];
+	/** "A: Supino" for each exercise without muscles. */
+	missing: string[];
+}
+
+export interface Progress {
+	measurements: Measurement[];
+	weeks: { week: string; sessions: number }[];
+	profile: Profile;
 }
