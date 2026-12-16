@@ -141,6 +141,46 @@ describe("coach chat", () => {
     expect(lastUser.content[0].is_error).toBe(true);
   });
 
+  it("shows a session removal as a change and removes it only on Confirmar", () => {
+    trainee("c@x.com");
+    const s = ddcore.newDoc("Workout Session", {
+      user: "c@x.com", client_id: "r1", status: "Done", date: "2026-12-16", started_at: "2026-12-16 08:00:00", workout_code: "B", workout_title: "Superiores",
+    } as any).insert(SYSTEM) as any;
+    replies.push(msg([use("d1", "delete_session", { session: s.id, reason: "Registrado duas vezes" })], "tool_use"));
+    let v = say("c@x.com", "apaga o B de hoje");
+    let card = v.entries.find((e: any) => e.id === "d1");
+    expect(card.status).toBe("pending");
+    expect(card.title).toBe("Remover do histórico o treino B de 16/12/2026");
+    expect(card.lines).toEqual(["Superiores. Não dá para desfazer."]);
+    expect(ddcore.db.exists("Workout Session", s.id)).toBeTruthy();
+    as("c@x.com", () => call(confirm, { approve: true, id: "d1" }));
+    expect(ddcore.db.exists("Workout Session", s.id)).toBeFalsy();
+    replies.push(msg([text("Removido.")]));
+    as("c@x.com", () => runTurn({ user: "c@x.com" }));
+    card = as("c@x.com", () => call(state)).entries.find((e: any) => e.id === "d1");
+    expect(card.status).toBe("done");
+    expect(card.title).toBe("Treino removido do histórico");
+  });
+
+  it("shows a measurement removal as a change and removes it only on Confirmar", () => {
+    trainee("c@x.com");
+    ddcore.newDoc("Body Measurement", { user: "c@x.com", date: "2026-12-10", weight_kg: 82.5, waist_cm: 94 } as any).insert(SYSTEM);
+    replies.push(msg([use("m1", "delete_measurement", { date: "2026-12-10", reason: "Peso lançado errado" })], "tool_use"));
+    let v = say("c@x.com", "apaga a medida do dia 10");
+    let card = v.entries.find((e: any) => e.id === "m1");
+    expect(card.status).toBe("pending");
+    expect(card.title).toBe("Remover as medidas de 10/12/2026");
+    expect(card.lines).toEqual(["82,5 kg · 94 cm. Não dá para desfazer."]);
+    expect(ddcore.db.count("Body Measurement", [["user", "=", "c@x.com"]] as any)).toBe(1);
+    as("c@x.com", () => call(confirm, { approve: true, id: "m1" }));
+    expect(ddcore.db.count("Body Measurement", [["user", "=", "c@x.com"]] as any)).toBe(0);
+    replies.push(msg([text("Removidas.")]));
+    as("c@x.com", () => runTurn({ user: "c@x.com" }));
+    card = as("c@x.com", () => call(state)).entries.find((e: any) => e.id === "m1");
+    expect(card.status).toBe("done");
+    expect(card.title).toBe("Medidas removidas");
+  });
+
   it("allows one change at a time", () => {
     trainee("c@x.com");
     workout("c@x.com", "A", 1);

@@ -2,7 +2,7 @@ import "@ddcore/sdk/test";
 import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
 import {
   overview, startSession, saveSession, finishSession, abandonSession, getSession, listSessions,
-  saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress,
+  saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress, deleteSession, deleteMeasurement,
 } from "./app";
 
 const call = (fn: any, args: any = {}) => (fn.fn ?? fn.handler ?? fn)(args, {});
@@ -271,5 +271,63 @@ describe("overview muscles", () => {
       expect(m.workouts[0].muscles).toEqual([{ muscle: "chest", sets: 2, share: 66.7 }, { muscle: "triceps", sets: 1, share: 33.3 }]);
       expect(m.total.length).toBe(2);
     });
+  });
+});
+
+describe("deleteSession", () => {
+  it("removes a finished workout, its sets, and the rotation goes back to it", () => {
+    const { a, b } = setup();
+    as("s@x.com", () => {
+      const sa = call(startSession, { workout: a.id, client_id: "d1", started_at: iso(2 * H) });
+      call(finishSession, { session: sa.id, difficulty: 3 });
+      const sb = call(startSession, { workout: b.id, client_id: "d2", started_at: iso(1 * H) });
+      call(finishSession, { session: sb.id, difficulty: 3 });
+      expect(call(overview).next).toBe(a.id);
+      expect(call(deleteSession, { session: sb.id })).toEqual({ ok: true });
+      expect(call(listSessions).map((x: any) => x.id)).toEqual([sa.id]);
+      expect(ddcore.db.exists("Workout Session", sb.id)).toBeFalsy();
+      expect(ddcore.db.getAll("Session Set" as any, { filters: [["parent", "=", sb.id]] } as any).length).toBe(0);
+      expect(call(overview).next).toBe(b.id);
+    });
+  });
+
+  it("refuses a workout still under way and another person's workout", () => {
+    const { a } = setup();
+    trainee("t@x.com");
+    let id = "";
+    as("s@x.com", () => {
+      id = call(startSession, { workout: a.id, client_id: "d3" }).id;
+      let err: any = null;
+      try { call(deleteSession, { session: id }); } catch (e) { err = e; }
+      expect(err && err.extra && err.extra.code).toBe("session_open");
+      call(finishSession, { session: id, difficulty: 2 });
+    });
+    as("t@x.com", () => {
+      expect(() => call(deleteSession, { session: id })).toThrow();
+    });
+    expect(ddcore.db.exists("Workout Session", id)).toBeTruthy();
+  });
+});
+
+describe("deleteMeasurement", () => {
+  it("removes one day's measurements and leaves the others", () => {
+    setup();
+    as("s@x.com", () => {
+      call(saveMeasurement, { date: "2026-12-01", weight_kg: 90 });
+      call(saveMeasurement, { date: "2026-12-02", weight_kg: 89, waist_cm: 99 });
+      expect(call(deleteMeasurement, { date: "2026-12-01" })).toEqual({ ok: true });
+      expect(call(listMeasurements, {}).map((m: any) => m.date)).toEqual(["2026-12-02"]);
+    });
+  });
+
+  it("refuses a day without measurements and another person's day", () => {
+    setup();
+    trainee("t@x.com");
+    as("s@x.com", () => { call(saveMeasurement, { date: "2026-12-03", weight_kg: 80 }); });
+    as("t@x.com", () => {
+      expect(() => call(deleteMeasurement, { date: "2026-12-03" })).toThrow();
+      expect(() => call(deleteMeasurement, { date: "" })).toThrow();
+    });
+    as("s@x.com", () => { expect(call(listMeasurements, {}).length).toBe(1); });
   });
 });

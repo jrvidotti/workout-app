@@ -24,6 +24,7 @@ Error,Erro
 Exercise ID,ID do exercício,# workout.doctypes.session_set.session_set.doctype
 Failed,Falhou
 female,Feminino
+"Finish or discard this workout before removing it","Finalize ou descarte este treino antes de removê-lo"
 Finished At,Terminou em,# workout.doctypes.workout_session.workout_session.doctype
 Fitness Level,Condicionamento
 Free Exercise DB id,id no Free Exercise DB,# workout.doctypes.workout_item.workout_item.doctype

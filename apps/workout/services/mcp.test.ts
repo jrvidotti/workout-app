@@ -39,13 +39,13 @@ describe("workout MCP server", () => {
     expect(() => post({ jsonrpc: "2.0", id: 1, method: "ping" }, t.token)).toThrow();
   });
 
-  it("negotiates the protocol, gives instructions and lists the seven tools", () => {
+  it("negotiates the protocol, gives instructions and lists the eight tools", () => {
     const init = rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }).result;
     expect(init.protocolVersion).toBe("2025-06-18");
     expect(init.instructions).toContain("Free Exercise DB");
     expect(rpc("initialize", { protocolVersion: "1999-01-01" }).result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
     const names = rpc("tools/list").result.tools.map((t: any) => t.name).sort();
-    expect(names).toEqual(["archive_workout", "get_overview", "list_measurements", "list_plan_changes", "list_sessions", "set_rotation", "upsert_workout"]);
+    expect(names).toEqual(["archive_workout", "delete_measurement", "delete_session", "get_overview", "list_measurements", "list_plan_changes", "list_sessions", "set_rotation", "upsert_workout"]);
   });
 
   it("refuses a write without a reason or with a bad exercise id", () => {
@@ -96,6 +96,45 @@ describe("workout MCP server", () => {
     expect(tool("set_rotation", { codes: ["Z"], reason: "x" }).isError).toBe(true);
     ok("archive_workout", { code: "A", reason: "fim" });
     expect(ok("get_overview").plan.workouts.map((w: any) => w.code)).toEqual(["C"]);
+  });
+
+  it("removes a finished session with a reason, and nothing under way or of another person", () => {
+    const today = ddcore.utils.nowdate();
+    const mk = (user: string, cid: string, status: string) => ddcore.newDoc("Workout Session", {
+      user, client_id: cid, status, date: today, started_at: today + " 08:00:00", workout_code: "A", workout_title: "Pernas",
+    } as any).insert(SYSTEM) as any;
+    const done = mk("m@x.com", "x1", "Done");
+    const open = mk("m@x.com", "x2", "In Progress");
+    trainee("o@x.com");
+    const other = mk("o@x.com", "x3", "Done");
+    expect(ok("get_overview").recent_sessions[0].id).toBe(done.id);
+    expect(tool("delete_session", { session: done.id }).isError).toBe(true);
+    expect(tool("delete_session", { session: open.id, reason: "x" }).isError).toBe(true);
+    expect(tool("delete_session", { session: other.id, reason: "x" }).isError).toBe(true);
+    expect(ok("delete_session", { session: done.id, reason: "registrado por engano" })).toEqual({ deleted: done.id });
+    expect(ddcore.db.exists("Workout Session", done.id)).toBeFalsy();
+    expect(ddcore.db.exists("Workout Session", open.id)).toBeTruthy();
+    expect(ddcore.db.exists("Workout Session", other.id)).toBeTruthy();
+    const c = ok("list_plan_changes", {}).changes[0];
+    expect(c.reason).toBe("registrado por engano");
+    expect(c.summary).toContain("Treino A removido do histórico");
+  });
+
+  it("removes one day's measurements only with a reason and records it", () => {
+    const m = (user: string, date: string, w: number) => ddcore.newDoc("Body Measurement", { user, date, weight_kg: w } as any).insert(SYSTEM);
+    m("m@x.com", "2026-12-01", 90);
+    m("m@x.com", "2026-12-02", 89);
+    trainee("o@x.com");
+    m("o@x.com", "2026-12-05", 70);
+    expect(tool("delete_measurement", { date: "2026-12-01" }).isError).toBe(true);
+    expect(tool("delete_measurement", { date: "2026-12-04", reason: "x" }).isError).toBe(true);
+    expect(tool("delete_measurement", { date: "2026-12-05", reason: "x" }).isError).toBe(true);
+    expect(ok("delete_measurement", { date: "2026-12-01", reason: "peso errado" })).toEqual({ deleted: "2026-12-01" });
+    expect(ok("list_measurements", { from: "2026-11-01", to: "2026-12-31" }).measurements.map((x: any) => x.date)).toEqual(["2026-12-02"]);
+    expect(ddcore.db.count("Body Measurement", [["user", "=", "o@x.com"]] as any)).toBe(1);
+    const c = ok("list_plan_changes", {}).changes[0];
+    expect(c.reason).toBe("peso errado");
+    expect(c.summary).toContain("Medidas de 01/12/2026 removidas");
   });
 
   it("gives the frequency of the last 4 weeks, this week last", () => {

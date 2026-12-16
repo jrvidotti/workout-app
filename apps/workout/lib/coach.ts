@@ -5,7 +5,7 @@
 //   POST /v1/messages over ddcore.http.
 // - The app's tools (lib/mcp.ts) run here as the person. Claude reaches the Free Exercise DB itself,
 //   through the MCP connector.
-// - A tool that writes (upsert_workout, set_rotation, archive_workout) never runs on Claude's word: the
+// - A tool that writes (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement) never runs on Claude's word: the
 //   turn stops, the phone shows the change, and it runs only when the person taps Confirmar
 //   (services/coach.ts confirm).
 // - A turn runs in a job (several calls of several seconds each); the phone polls services/coach.ts state.
@@ -41,7 +41,7 @@ const SYSTEM_PROMPT = [
   "Responda sempre em português do Brasil, em mensagens curtas e diretas, como numa conversa de chat. Use listas só quando ajudarem.",
   `Além das ferramentas do aplicativo, você tem as do servidor "${EXERCISES}" (o Free Exercise DB: search_exercises, get_exercises,`,
   "find_substitutes). Comece por get_overview quando precisar do plano, do histórico ou do perfil.",
-  "Confirmação aqui no aplicativo: quando você chama upsert_workout, set_rotation ou archive_workout, a pessoa vê a alteração num",
+  "Confirmação aqui no aplicativo: quando você chama upsert_workout, set_rotation, archive_workout, delete_session ou delete_measurement, a pessoa vê a alteração num",
   "cartão com o seu `reason` e só ela grava, tocando Confirmar. Esse toque é o sim dela e substitui o sim na conversa: não peça",
   "um sim em texto antes. Diga em uma ou duas frases o que vai mudar e chame a ferramenta. Uma alteração por vez. Se ela recusar,",
   "não repita a mesma alteração sem ela pedir.",
@@ -233,6 +233,26 @@ export function changeSummary(owner: string, name: string, input: any, compare =
   }
   if (name === "set_rotation") {
     return { title: "Nova ordem dos treinos", lines: [(Array.isArray(input.codes) ? input.codes : []).join(", ")] };
+  }
+  if (name === "delete_session") {
+    const id = String(input.session ?? "");
+    const rows = compare && id ? ddcore.db.getAll("Workout Session", {
+      fields: ["workout_code", "workout_title", "date"], filters: [["user", "=", owner], ["id", "=", id]], limit: 1,
+    } as any) as any[] : [];
+    if (!rows.length) return { title: "Treino removido do histórico", lines: [] };
+    const r = rows[0];
+    const day = String(r.date || "").slice(0, 10).split("-").reverse().join("/");
+    return { title: `Remover do histórico o treino ${r.workout_code || ""} de ${day}`, lines: [`${r.workout_title || "Treino"}. Não dá para desfazer.`] };
+  }
+  if (name === "delete_measurement") {
+    const date = String(input.date ?? "").slice(0, 10);
+    const rows = compare && date ? ddcore.db.getAll("Body Measurement", {
+      fields: ["weight_kg", "waist_cm"], filters: [["user", "=", owner], ["date", "=", date]], limit: 1,
+    } as any) as any[] : [];
+    if (!rows.length) return { title: "Medidas removidas", lines: [] };
+    const n = (v: any) => String(v).replace(".", ",");
+    const parts = [rows[0].weight_kg != null ? `${n(rows[0].weight_kg)} kg` : "", rows[0].waist_cm != null ? `${n(rows[0].waist_cm)} cm` : ""].filter(Boolean);
+    return { title: `Remover as medidas de ${date.split("-").reverse().join("/")}`, lines: [`${parts.join(" · ") || "Sem valores"}. Não dá para desfazer.`] };
   }
   if (name === "archive_workout") return { title: `Arquivar o treino ${input.code ?? ""}`, lines: ["O histórico do treino continua guardado."] };
   return { title: name, lines: [] };

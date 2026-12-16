@@ -141,7 +141,7 @@ export function weeklyFrequency(owner: string, weeks: number) {
 function summary(s: any) {
   const sets = s.sets || [];
   return {
-    date: s.date, workout_code: s.workout_code, workout_title: s.workout_title, status: s.status,
+    id: s.id, date: s.date, workout_code: s.workout_code, workout_title: s.workout_title, status: s.status,
     duration_min: s.duration_sec ? Math.round(s.duration_sec / 60) : null, difficulty: s.difficulty ?? null, note: s.note || null,
     sets_done: sets.filter((r: any) => r.done).length, sets_planned: sets.length,
   };
@@ -165,6 +165,22 @@ export function listMeasurements(owner: string, args: any) {
       fields: ["date", "weight_kg", "waist_cm", "note"], filters: [["user", "=", owner], ["date", ">=", from], ["date", "<=", to]], orderBy: "date asc",
     } as any),
   };
+}
+
+export function deleteMeasurement(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const date = dateArg(args.date, "date", "");
+  if (!date) fail("date is required (YYYY-MM-DD, from list_measurements).");
+  const rows = ddcore.db.getAll("Body Measurement", {
+    fields: ["id", "date", "weight_kg", "waist_cm", "note"], filters: [["user", "=", owner], ["date", "=", date]], limit: 1,
+  } as any) as any[];
+  if (!rows.length) fail(`no measurements on ${date}.`);
+  const m = rows[0];
+  ddcore.deleteDoc("Body Measurement", m.id, SYSTEM);
+  const day = date.split("-").reverse().join("/");
+  record(owner, null, `Medidas de ${day} removidas`, reason,
+    { date, weight_kg: m.weight_kg ?? null, waist_cm: m.waist_cm ?? null, note: m.note || null }, null);
+  return { deleted: date };
 }
 
 export function listPlanChanges(owner: string, args: any) {
@@ -241,4 +257,18 @@ export function archiveWorkout(owner: string, args: any) {
   ddcore.db.setValue("Workout", w.id, "active", 0);
   record(owner, w.id, `Treino arquivado: ${code} (${w.title})`, reason, before, { ...before, active: false });
   return { archived: code };
+}
+
+/** Removes one finished (or abandoned) session of the owner, with its sets, recorded with the reason. */
+export function deleteSession(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const id = text(args.session, "session (the id from list_sessions or recent_sessions)", 40, true) as string;
+  const rows = ddcore.db.getAll("Workout Session", { fields: ["id"], filters: [["user", "=", owner], ["id", "=", id]], limit: 1 } as any) as any[];
+  if (!rows.length) fail(`unknown session: ${id}.`);
+  const s = ddcore.getDoc("Workout Session", id, SYSTEM) as any;
+  if (s.status === "In Progress") fail("this session is under way; the person finishes or discards it in the app.");
+  const before = summary(s);
+  ddcore.deleteDoc("Workout Session", id, SYSTEM);
+  record(owner, null, `Treino ${s.workout_code || ""} removido do histórico (${s.date || ""})`, reason, before, null);
+  return { deleted: id };
 }

@@ -49,7 +49,7 @@
 	}
 </script>
 
-<main class="flex flex-col gap-5 px-4 pt-6">
+<main class="flex flex-col gap-5 px-4 pt-6 pb-20">
 	<header>
 		<p class="label-caps text-muted">Treino</p>
 		<h1 class="text-2xl font-bold">{ov ? `Olá, ${ov.me.name.split(' ')[0]}` : 'Carregando…'}</h1>
@@ -125,11 +125,6 @@
 			</ol>
 		</section>
 
-		<a href={resolve('/assistente')} class="flex h-14 items-center justify-between rounded-2xl bg-surface px-4 font-semibold">
-			<span class="flex items-center gap-2"><MessageCircle size={20} class="text-accent" /> Falar com o assistente</span>
-			<ChevronRight size={20} class="text-muted" />
-		</a>
-
 		<LineChart points={weight} label="Peso" unit="kg" />
 		<LineChart points={waist} label="Cintura" unit="cm" />
 		<div class="grid grid-cols-2 gap-2">
@@ -140,3 +135,12 @@
 		<p class="text-muted">Sem conexão. Abra o app com internet uma vez para guardar seu plano.</p>
 	{/if}
 </main>
+
+<!-- Floating button to the assistant, above the bottom tabs; lines up with the centred column on a wide screen. -->
+<a
+	href={resolve('/assistente')}
+	aria-label="Falar com o assistente"
+	class="fixed right-[max(1rem,calc(50vw-13rem))] bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-lg active:scale-95"
+>
+	<MessageCircle size={26} />
+</a>

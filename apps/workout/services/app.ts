@@ -184,6 +184,18 @@ export const abandonSession = traineeMethod((args: any) => {
   return { ok: true };
 });
 
+/** Removes one of the caller's finished (or abandoned) workouts with its sets, for a session logged by
+ *  mistake. One still under way is closed with abandonSession instead. The next workout and the last loads
+ *  are worked out from what remains. */
+export const deleteSession = traineeMethod((args: any) => {
+  const s = sessionRef(args);
+  if (s.status === "In Progress") {
+    ddcore.throw(_("Finish or discard this workout before removing it"), { extra: { code: "session_open" } });
+  }
+  ddcore.deleteDoc("Workout Session", s.id, SYSTEM);
+  return { ok: true };
+});
+
 export const getSession = traineeMethod((args: any) => sessionDTO(sessionRef(args)));
 
 export const listSessions = traineeMethod((args: any) => {
@@ -209,6 +221,17 @@ export const saveMeasurement = traineeMethod((args: any) => {
   if (args.note !== undefined) doc.note = args.note || null;
   if (found.length) doc.save(SYSTEM); else doc.insert(SYSTEM);
   return { date, weight_kg: doc.weight_kg ?? null, waist_cm: doc.waist_cm ?? null, note: doc.note || null };
+});
+
+export const deleteMeasurement = traineeMethod((args: any) => {
+  const user = me();
+  const date = String(args.date || "").slice(0, 10);
+  const found = date ? ddcore.db.getAll("Body Measurement", {
+    fields: ["id"], filters: [["user", "=", user], ["date", "=", date]], limit: 1,
+  } as any) as any[] : [];
+  if (!found.length) ddcore.throw(_("{0} not found", [_("Body Measurement")]), { type: "DoesNotExistError" });
+  ddcore.deleteDoc("Body Measurement", found[0].id, SYSTEM);
+  return { ok: true };
 });
 
 export const listMeasurements = traineeMethod((args: any) => measurements(me(), args.from, args.to));

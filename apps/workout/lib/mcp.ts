@@ -3,7 +3,7 @@
 // the body, the answer as the body, no SSE and no session. services/mcp.ts checks the token and runs
 // everything as the token's owner. The protocol part follows treino-tech's apps/training/lib/mcp.ts.
 import { MUSCLES } from "./muscles";
-import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout } from "./plan_tools";
+import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout, deleteSession, deleteMeasurement } from "./plan_tools";
 
 export const SERVER_NAME = "workout";
 export const SERVER_VERSION = "0.1.0";
@@ -16,7 +16,7 @@ export const INSTRUCTIONS = [
   "This is one person's gym training plan, their sessions (with difficulty 1-5 and notes) and body measurements (weight, waist).",
   "Start with get_overview. To build or change workouts, pick exercises with the Free Exercise DB MCP (search_exercises, get_exercises,",
   "find_substitutes) and copy its exact `id` into exercise_id and its imageUrls into images. Write name and tips in Brazilian Portuguese.",
-  "Before any write (upsert_workout, set_rotation, archive_workout), show the person what will change and write only after they say yes",
+  "Before any write (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement), show the person what will change and write only after they say yes",
   "in the conversation. Every write needs `reason`, in Portuguese: the app shows it to the person with the change.",
   "upsert_workout replaces the whole list of items of that workout code; send every exercise that stays.",
   "Copy each exercise's primaryMuscles and secondaryMuscles from the Free Exercise DB into primary_muscles and secondary_muscles:",
@@ -53,7 +53,7 @@ type McpTool = { name: string; title: string; description: string; inputSchema: 
 export const MCP_TOOLS: McpTool[] = [
   {
     name: "get_overview", title: "Overview",
-    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 sessions (difficulty, notes, sets done) the last 12 weeks of measurements, the finished sessions per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out).",
+    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 finished sessions (id, difficulty, notes, sets done) the last 12 weeks of measurements, the finished sessions per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out).",
     inputSchema: object({}), handler: (o) => getOverview(o),
   },
   {
@@ -93,6 +93,18 @@ export const MCP_TOOLS: McpTool[] = [
     description: "Takes a workout out of the rotation; its history stays.",
     inputSchema: object({ code: str("workout code"), reason: reasonProp }, ["code", "reason"]),
     handler: archiveWorkout,
+  },
+  {
+    name: "delete_session", title: "Remove a session from the history", write: true,
+    description: "Removes a finished workout session (one logged by mistake or twice) from the history, with its sets; it cannot be undone. Use the session id from list_sessions or get_overview's recent_sessions. A session under way cannot be removed. Only after the person agreed in the conversation.",
+    inputSchema: object({ session: str("session id"), reason: reasonProp }, ["session", "reason"]),
+    handler: deleteSession,
+  },
+  {
+    name: "delete_measurement", title: "Remove one day's measurements", write: true,
+    description: "Removes the body measurements (weight, waist, note) logged on one day, for example a wrong weight; it cannot be undone. Use the date from list_measurements or get_overview. Only after the person agreed in the conversation.",
+    inputSchema: object({ date: dateProp("the day of the measurements, YYYY-MM-DD"), reason: reasonProp }, ["date", "reason"]),
+    handler: deleteMeasurement,
   },
 ];
 
