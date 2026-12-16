@@ -38,6 +38,34 @@ function measurements(user: string, from?: string, to?: string) {
   } as any) as any[]).map((m) => ({ date: m.date, weight_kg: m.weight_kg ?? null, waist_cm: m.waist_cm ?? null, note: m.note || null }));
 }
 
+/** The key that ties one exercise across workouts: its Free Exercise DB id, else its name. */
+const exerciseKey = (r: { exercise_id?: string | null; name?: string | null }) =>
+  r.exercise_id || "name:" + String(r.name || "").trim().toLowerCase();
+
+/**
+ * For each exercise, the loads of its newest finished session that recorded one, by set number
+ * (index 0 is set 1). Only sets marked done count; a set without a load is null.
+ */
+function lastLoads(user: string): Record<string, (number | null)[]> {
+  const out: Record<string, (number | null)[]> = {};
+  const rows = ddcore.db.getAll("Workout Session", {
+    fields: ["id"], filters: [["user", "=", user], ["status", "=", "Done"]], orderBy: "started_at desc, finished_at desc", limit: 40,
+  } as any) as any[];
+  for (const row of rows) {
+    const found: Record<string, (number | null)[]> = {};
+    for (const r of ddcore.getDoc("Workout Session", row.id, SYSTEM).sets || []) {
+      if ((r.kind || "strength") === "time") continue;
+      const key = exerciseKey(r);
+      if (key in out) continue;
+      const loads = found[key] || (found[key] = []);
+      while (loads.length < r.set_no) loads.push(null);
+      if (r.done && r.load_kg_done != null) loads[r.set_no - 1] = Number(r.load_kg_done);
+    }
+    for (const key of Object.keys(found)) if (found[key].some((l) => l != null)) out[key] = found[key];
+  }
+  return out;
+}
+
 export const overview = traineeMethod(() => {
   const user = me();
   const today = ddcore.utils.nowdate();
@@ -59,6 +87,7 @@ export const overview = traineeMethod(() => {
     week,
     measurements: measurements(user, ddcore.utils.addDays(today, -84)),
     changes,
+    last_loads: lastLoads(user),
   };
 });
 

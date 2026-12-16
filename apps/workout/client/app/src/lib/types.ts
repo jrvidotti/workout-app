@@ -83,4 +83,6 @@ export interface Overview {
 	week: { date: string; code: string }[];
 	measurements: Measurement[];
 	changes: PlanChange[];
+	/** Loads by set number from each exercise's newest finished session; missing on an older server. */
+	last_loads?: Record<string, (number | null)[]>;
 }

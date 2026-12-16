@@ -17,6 +17,35 @@ const B: Workout = {
 };
 const NOW = Date.UTC(2026, 11, 16, 10, 0, 0);
 
+describe('newLocalSession with the last loads', () => {
+	it('fills each set with the load of the same set last time, by exercise id or by name', () => {
+		const s = newLocalSession(B, NOW, { Barbell_Bench_Press: [40, 42.5, null, 45], 'name:remada': [30] });
+		const loads = (k: string) => s.sets.filter((r) => r.item_key === k).map((r) => r.load_kg_done);
+		// A set without a load last time takes the nearest earlier one; a set past the end, the last.
+		expect(loads('sup')).toEqual([40, 42.5, 42.5, 45]);
+		expect(loads('rem')).toEqual([30, 30, 30]);
+		expect(loads('est')).toEqual([null]);
+		expect(s.sets.every((r) => !r.done)).toBe(true);
+		expect(s.sets[0].planned_load_kg).toBe(40);
+	});
+
+	it('takes the first known load when the first sets had none', () => {
+		const s = newLocalSession(B, NOW, { Barbell_Bench_Press: [null, 50] });
+		expect(s.sets.filter((r) => r.item_key === 'sup').map((r) => r.load_kg_done)).toEqual([50, 50, 50, 50]);
+	});
+
+	it('leaves the loads empty with no history, and marking uses the plan', () => {
+		const s = newLocalSession(B, NOW);
+		expect(s.sets.every((r) => r.load_kg_done === null)).toBe(true);
+		expect(markSet(s, 'sup', 1, undefined, NOW).sets[0].load_kg_done).toBe(40);
+	});
+
+	it('marking a filled set keeps the load from last time', () => {
+		const s = markSet(newLocalSession(B, NOW, { 'name:remada': [30] }), 'rem', 2, undefined, NOW);
+		expect(s.sets.find((r) => r.item_key === 'rem' && r.set_no === 2)).toMatchObject({ done: true, load_kg_done: 30 });
+	});
+});
+
 describe('session', () => {
 	it('editSet changes reps of a pending set without marking it done', () => {
 		const s = editSet(newLocalSession(B, NOW), 'sup', 2, { reps_done: 10 });

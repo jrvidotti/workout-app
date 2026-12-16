@@ -147,6 +147,38 @@ describe("a session born offline", () => {
   });
 });
 
+describe("overview last_loads", () => {
+  it("gives each exercise the loads of its newest finished session, by set", () => {
+    const { a } = setup();
+    as("s@x.com", () => {
+      const k = a.items[0].item_key;
+      const s1 = call(startSession, { workout: a.id, client_id: "l1", started_at: iso(3 * H) });
+      call(saveSession, { session: s1.id, sets: [
+        { item_key: k, set_no: 1, reps_done: 10, load_kg_done: 40, done: true },
+        { item_key: k, set_no: 2, reps_done: 10, load_kg_done: 42.5, done: true },
+      ] });
+      call(finishSession, { session: s1.id, difficulty: 3 });
+      const s2 = call(startSession, { workout: a.id, client_id: "l2", started_at: iso(2 * H) });
+      call(saveSession, { session: s2.id, sets: [
+        { item_key: k, set_no: 1, reps_done: 10, load_kg_done: 45, done: true },
+        { item_key: k, set_no: 2, reps_done: 8, load_kg_done: 50, done: false },
+      ] });
+      call(finishSession, { session: s2.id, difficulty: 3 });
+      // An open session does not count yet.
+      const s3 = call(startSession, { workout: a.id, client_id: "l3" });
+      call(saveSession, { session: s3.id, sets: [{ item_key: k, set_no: 1, reps_done: 10, load_kg_done: 99, done: true }] });
+      const o = call(overview);
+      expect(o.last_loads["Barbell_Squat"]).toEqual([45, null, null]);
+      expect(o.last_loads["Pushups"]).toBeUndefined();
+    });
+  });
+
+  it("is empty with no finished session", () => {
+    setup();
+    as("s@x.com", () => expect(call(overview).last_loads).toEqual({}));
+  });
+});
+
 describe("overview with an empty plan", () => {
   it("has no next workout", () => {
     trainee("e@x.com");
