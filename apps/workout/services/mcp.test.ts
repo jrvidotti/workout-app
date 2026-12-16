@@ -88,6 +88,22 @@ describe("workout MCP server", () => {
     expect(ok("get_overview").plan.workouts.map((w: any) => w.code)).toEqual(["C"]);
   });
 
+  it("gives the frequency of the last 4 weeks, this week last", () => {
+    const today = ddcore.utils.nowdate();
+    const done = (date: string, cid: string, status = "Done") => ddcore.newDoc("Workout Session", {
+      user: "m@x.com", client_id: cid, status, date, started_at: date + " 08:00:00",
+    } as any).insert(SYSTEM);
+    done(today, "f1");
+    done(ddcore.utils.addDays(today, -7), "f2");
+    done(ddcore.utils.addDays(today, -7), "f3");
+    done(ddcore.utils.addDays(today, -7), "f4", "Abandoned");
+    done(ddcore.utils.addDays(today, -60), "f5");
+    const f = ok("get_overview").weekly_frequency;
+    expect(f.length).toBe(4);
+    expect(f.map((w: any) => w.sessions)).toEqual([0, 0, 2, 1]);
+    expect(f[3].week <= today).toBe(true);
+  });
+
   it("never shows another person's data", () => {
     trainee("o@x.com");
     workout("o@x.com", "X", 1);

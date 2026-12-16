@@ -2,6 +2,7 @@
 // and leave a Plan Change the app shows until it is seen. Runs under ddcore.runAs(owner).
 import { planSnapshot, workoutDTO, sessionDTO } from "./snapshot";
 import { nextWorkout } from "./rotation";
+import { mondayOf } from "./dates";
 
 const SYSTEM = { ignorePermissions: true } as any;
 
@@ -110,7 +111,18 @@ export function getOverview(owner: string) {
     open_session: open.length ? sessionDTO(ddcore.getDoc("Workout Session", open[0].id, SYSTEM)) : null,
     recent_sessions: recent,
     measurements,
+    weekly_frequency: weeklyFrequency(owner, 4),
   };
+}
+
+/** Finished sessions per week (Monday to Sunday) for the last `weeks` weeks, this week last. */
+export function weeklyFrequency(owner: string, weeks: number) {
+  const thisMonday = mondayOf(ddcore.utils.nowdate());
+  const mondays = Array.from({ length: weeks }, (_, i) => ddcore.utils.addDays(thisMonday, -7 * (weeks - 1 - i)));
+  const rows = ddcore.db.getAll("Workout Session", {
+    fields: ["date"], filters: [["user", "=", owner], ["status", "=", "Done"], ["date", ">=", mondays[0]]],
+  } as any) as any[];
+  return mondays.map((week) => ({ week, sessions: rows.filter((r) => mondayOf(String(r.date)) === week).length }));
 }
 
 function summary(s: any) {

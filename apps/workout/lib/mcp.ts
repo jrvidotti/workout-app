@@ -46,7 +46,7 @@ type McpTool = { name: string; title: string; description: string; inputSchema: 
 export const MCP_TOOLS: McpTool[] = [
   {
     name: "get_overview", title: "Overview",
-    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 sessions (difficulty, notes, sets done) and the last 12 weeks of measurements.",
+    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 sessions (difficulty, notes, sets done) the last 12 weeks of measurements and the finished sessions per week of the last 4 weeks.",
     inputSchema: object({}), handler: (o) => getOverview(o),
   },
   {

@@ -11,3 +11,8 @@ node_modules/
 **/.ddcore
 *.log
 docker-compose.yml
+# the phone app's local build and tooling: the image builds its own in the Node stage
+apps/workout/client/app/build
+apps/workout/client/app/.svelte-kit
+# plan execution scratch
+.superpowers
