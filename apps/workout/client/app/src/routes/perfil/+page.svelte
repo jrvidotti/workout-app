@@ -89,6 +89,10 @@
 			<div class="rounded-xl bg-accent-tint p-3">
 				<p class="text-sm font-medium">Endereço de "{fresh.label}" (aparece só agora):</p>
 				<p class="mt-1 text-xs break-all select-all">{fresh.url}</p>
+				<p class="mt-2 text-xs text-muted">
+					No Claude, troque o nome que ele sugere a partir do domínio por <strong>Treino</strong>, para você achar o
+					conector fácil.
+				</p>
 				<button class="mt-2 flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white" onclick={copy}>
 					<Copy size={16} />{copied ? 'Copiado' : 'Copiar'}
 				</button>

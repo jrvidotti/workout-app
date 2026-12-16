@@ -11,6 +11,7 @@ POST <DDCORE_URL>/api/method/workout.services.mcp.serve/<token>
 - Cada pessoa gera o seu token no app, em **Perfil → Conectar ao Claude**. O endereço completo aparece uma
   vez, com o botão Copiar; o servidor guarda só o hash do token.
 - No Claude, adicione o endereço como conector personalizado (sem OAuth: o token já está no caminho).
+  O Claude sugere um nome a partir do domínio (ex.: "Giro MCP"); troque por **Treino**.
 - Token desconhecido ou desconectado: **404**. Desconectar no app vale na hora.
 - Limite: **300 chamadas por minuto** por token.
 - Protocolo: Streamable HTTP sem estado, respostas só em JSON (versões 2025-11-25, 2025-06-18, 2025-03-26
