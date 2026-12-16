@@ -12,6 +12,9 @@ export default defineDoctype({
     { fieldname: "name", fieldtype: "Data", label: "Name", reqd: true, inListView: true },
     { fieldname: "tips", fieldtype: "Small Text", label: "Tips" },
     { fieldname: "images", fieldtype: "JSON", label: "Images" },
+    // The Free Exercise DB muscle names (chest, lats, quadriceps...), as it returned them.
+    { fieldname: "primary_muscles", fieldtype: "JSON", label: "Primary Muscles" },
+    { fieldname: "secondary_muscles", fieldtype: "JSON", label: "Secondary Muscles" },
     { fieldname: "kind", fieldtype: "Select", label: "Kind", options: ["strength", "time"], default: "strength", inListView: true },
     { fieldname: "sets", fieldtype: "Int", label: "Sets", min: 0, inListView: true },
     { fieldname: "reps", fieldtype: "Data", label: "Reps", inListView: true },

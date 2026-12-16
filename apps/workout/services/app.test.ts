@@ -2,7 +2,7 @@ import "@ddcore/sdk/test";
 import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
 import {
   overview, startSession, saveSession, finishSession, abandonSession, getSession, listSessions,
-  saveMeasurement, listMeasurements, markChangesSeen,
+  saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress,
 } from "./app";
 
 const call = (fn: any, args: any = {}) => (fn.fn ?? fn.handler ?? fn)(args, {});
@@ -208,6 +208,68 @@ describe("measurements and plan changes", () => {
       expect(call(overview).changes.map((x: any) => x.id)).toEqual([c.id]);
       call(markChangesSeen, { ids: [c.id] });
       expect(call(overview).changes).toEqual([]);
+    });
+  });
+});
+
+describe("profile", () => {
+  it("saves, clears and shows age and BMI from the newest weight", () => {
+    setup();
+    as("s@x.com", () => {
+      expect(call(overview).profile.bmi).toBe(null);
+      call(saveMeasurement, { date: ddcore.utils.addDays(ddcore.utils.nowdate(), -10), weight_kg: 90 });
+      call(saveMeasurement, { date: ddcore.utils.nowdate(), weight_kg: 82.5 });
+      const p = call(saveProfile, { birth_date: "1980-01-15", sex: "male", height_cm: 178, fitness_level: "intermediate", daily_routine: "seated", training_days: 5, notes: "joelho" });
+      expect(p.age >= 46).toBe(true);
+      expect(p.bmi).toBe(26);
+      expect(p.sex).toBe("male");
+      const q = call(saveProfile, { notes: "", training_days: null });
+      expect(q.notes).toBe(null);
+      expect(q.training_days).toBe(null);
+      expect(q.height_cm).toBe(178);
+      expect(call(overview).profile.fitness_level).toBe("intermediate");
+    });
+  });
+
+  it("refuses a value outside the choices and a too short height", () => {
+    setup();
+    as("s@x.com", () => {
+      expect(() => call(saveProfile, { sex: "x" })).toThrow();
+      expect(() => call(saveProfile, { height_cm: 50 })).toThrow();
+      expect(() => call(saveProfile, { birth_date: ddcore.utils.nowdate() })).toThrow();
+    });
+  });
+
+  it("keeps one profile per person", () => {
+    setup(); trainee("o@x.com");
+    as("s@x.com", () => call(saveProfile, { height_cm: 170 }));
+    as("o@x.com", () => expect(call(overview).profile.height_cm).toBe(null));
+    as("s@x.com", () => expect(call(saveProfile, { height_cm: 171 }).height_cm).toBe(171));
+  });
+});
+
+describe("progress", () => {
+  it("counts finished sessions per week, this week last", () => {
+    const { a } = setup();
+    as("s@x.com", () => {
+      const s = call(startSession, { workout: a.id, client_id: "p1" });
+      call(finishSession, { session: s.id, difficulty: 3 });
+      const r = call(progress, { weeks: 8 });
+      expect(r.weeks.length).toBe(8);
+      expect(r.weeks[7].sessions).toBe(1);
+      expect(r.weeks[0].sessions).toBe(0);
+    });
+  });
+});
+
+describe("overview muscles", () => {
+  it("adds up the plan's muscles per workout and in total", () => {
+    trainee("s@x.com");
+    workout("s@x.com", "A", 1, { items: [{ exercise_id: "Pushups", name: "Flexão", kind: "strength", sets: 2, reps: "12", primary_muscles: ["chest"], secondary_muscles: ["triceps"] }] });
+    as("s@x.com", () => {
+      const m = call(overview).muscles;
+      expect(m.workouts[0].muscles).toEqual([{ muscle: "chest", sets: 2, share: 66.7 }, { muscle: "triceps", sets: 1, share: 33.3 }]);
+      expect(m.total.length).toBe(2);
     });
   });
 });

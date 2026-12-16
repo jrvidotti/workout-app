@@ -6,6 +6,9 @@ import { traineeMethod, loadOwned } from "../lib/owned";
 import { nextWorkout } from "../lib/rotation";
 import { planSnapshot, sessionDTO } from "../lib/snapshot";
 import { parseInstant, siteStamp, siteDate, mondayOf } from "../lib/dates";
+import { profileDoc, profileDTO } from "../lib/profile";
+import { muscleBalance } from "../lib/muscles";
+import { weeklyFrequency } from "../lib/plan_tools";
 
 const SYSTEM = { ignorePermissions: true } as any;
 const H = 3600 * 1000;
@@ -79,15 +82,18 @@ export const overview = traineeMethod(() => {
   } as any) as any[]);
   const open = openSession(user);
   const u = ddcore.db.getAll("User", { fields: ["full_name", "email"], filters: [["id", "=", user]], limit: 1 } as any)[0] as any;
+  const plan = planSnapshot(user);
   return {
     me: { name: u?.full_name || user, email: u?.email || user },
-    plan: planSnapshot(user),
+    plan,
     next: nextWorkout(user),
     open: open ? sessionDTO(open) : null,
     week,
     measurements: measurements(user, ddcore.utils.addDays(today, -84)),
     changes,
     last_loads: lastLoads(user),
+    profile: profileDTO(user),
+    muscles: muscleBalance(plan.workouts),
   };
 });
 
@@ -213,4 +219,47 @@ export const markChangesSeen = traineeMethod((args: any) => {
     if (ddcore.db.getValue("Plan Change", id, "user") === user) ddcore.db.setValue("Plan Change", id, "seen", 1);
   }
   return { ok: true };
+});
+
+const CHOICES: Record<string, string[]> = {
+  sex: ["male", "female"],
+  fitness_level: ["sedentary", "beginner", "intermediate", "advanced"],
+  daily_routine: ["seated", "on_feet", "physical"],
+};
+
+/** Saves the fields given (null or "" clears one) and returns the whole profile. */
+export const saveProfile = traineeMethod((args: any) => {
+  const user = me();
+  const doc: any = profileDoc(user) || ddcore.newDoc("Trainee Profile", { user } as any);
+  const blank = (v: any) => v === null || v === "";
+  for (const f of ["sex", "fitness_level", "daily_routine"]) {
+    if (args[f] === undefined) continue;
+    if (!blank(args[f]) && !CHOICES[f].includes(args[f])) ddcore.throw(_("Invalid value for {0}", [f]));
+    doc[f] = blank(args[f]) ? null : args[f];
+  }
+  if (args.birth_date !== undefined) {
+    const d = blank(args.birth_date) ? null : String(args.birth_date).slice(0, 10);
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) ddcore.throw(_("Invalid date"));
+    doc.birth_date = d;
+  }
+  for (const f of ["height_cm", "training_days"]) {
+    if (args[f] === undefined) continue;
+    const n = blank(args[f]) ? null : Number(args[f]);
+    if (n !== null && !Number.isFinite(n)) ddcore.throw(_("Invalid value for {0}", [f]));
+    doc[f] = n;
+  }
+  if (args.notes !== undefined) doc.notes = blank(args.notes) ? null : String(args.notes).slice(0, 1000);
+  if (doc.id) doc.save(SYSTEM); else doc.insert(SYSTEM);
+  return profileDTO(user);
+});
+
+/** For the Evolução page: measurements since `from` (default: all) and finished sessions per week. */
+export const progress = traineeMethod((args: any) => {
+  const user = me();
+  const weeks = Math.min(Math.max(Number(args.weeks) || 26, 4), 104);
+  return {
+    measurements: measurements(user, args.from || undefined),
+    weeks: weeklyFrequency(user, weeks),
+    profile: profileDTO(user),
+  };
 });

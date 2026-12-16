@@ -2,6 +2,7 @@
 // Desktop, Code). Streamable HTTP in its stateless, JSON-only form: one JSON-RPC message (or a batch) in
 // the body, the answer as the body, no SSE and no session. services/mcp.ts checks the token and runs
 // everything as the token's owner. The protocol part follows treino-tech's apps/training/lib/mcp.ts.
+import { MUSCLES } from "./muscles";
 import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout } from "./plan_tools";
 
 export const SERVER_NAME = "workout";
@@ -18,6 +19,10 @@ const INSTRUCTIONS = [
   "Before any write (upsert_workout, set_rotation, archive_workout), show the person what will change and write only after they say yes",
   "in the conversation. Every write needs `reason`, in Portuguese: the app shows it to the person with the change.",
   "upsert_workout replaces the whole list of items of that workout code; send every exercise that stays.",
+  "Copy each exercise's primaryMuscles and secondaryMuscles from the Free Exercise DB into primary_muscles and secondary_muscles:",
+  "the app's Músculos page and muscle_balance in get_overview come from them.",
+  "get_overview's profile (age, sex, height, fitness level, daily routine, training days per week, notes such as injuries or goal,",
+  "BMI) is what the person typed about themselves; weigh it when you build or change workouts, and ask when something that matters is missing.",
 ].join(" ");
 
 
@@ -32,6 +37,8 @@ const itemSchema = object({
   name: str("exercise name in Portuguese"),
   tips: str("short execution tips in Portuguese"),
   images: { type: "array", items: { type: "string" }, maxItems: 6, description: "the Free Exercise DB imageUrls (https)" },
+  primary_muscles: { type: "array", items: { type: "string", enum: MUSCLES }, maxItems: 8, description: "the Free Exercise DB primaryMuscles, exactly" },
+  secondary_muscles: { type: "array", items: { type: "string", enum: MUSCLES }, maxItems: 8, description: "the Free Exercise DB secondaryMuscles, exactly" },
   kind: { type: "string", enum: ["strength", "time"], description: "strength (sets x reps) or time (minutes, e.g. treadmill)" },
   sets: { type: "integer", minimum: 1, maximum: 20 },
   reps: str("reps per set, e.g. 10 or 8-12"),
@@ -46,7 +53,7 @@ type McpTool = { name: string; title: string; description: string; inputSchema: 
 export const MCP_TOOLS: McpTool[] = [
   {
     name: "get_overview", title: "Overview",
-    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 sessions (difficulty, notes, sets done) the last 12 weeks of measurements and the finished sessions per week of the last 4 weeks.",
+    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 sessions (difficulty, notes, sets done) the last 12 weeks of measurements, the finished sessions per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out).",
     inputSchema: object({}), handler: (o) => getOverview(o),
   },
   {

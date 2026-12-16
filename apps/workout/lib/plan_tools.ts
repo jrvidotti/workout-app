@@ -1,5 +1,7 @@
 // What Claude can read and change through the MCP, for one person (`owner`). Writes need a reason
 // and leave a Plan Change the app shows until it is seen. Runs under ddcore.runAs(owner).
+import { MUSCLES, muscleBalance } from "./muscles";
+import { profileDTO } from "./profile";
 import { planSnapshot, workoutDTO, sessionDTO } from "./snapshot";
 import { nextWorkout } from "./rotation";
 import { mondayOf } from "./dates";
@@ -59,9 +61,18 @@ function cleanItem(raw: any, i: number) {
       return u;
     });
   }
+  const muscles = (v: any, what: string): string[] => {
+    if (v === undefined || v === null) return [];
+    if (!Array.isArray(v) || v.length > 8 || v.some((m: any) => !MUSCLES.includes(m))) {
+      fail(`${at}.${what} must list the Free Exercise DB muscle names exactly (${MUSCLES.join(", ")}).`);
+    }
+    return Array.from(new Set(v as string[]));
+  };
   const item = {
     item_key: text(raw.item_key, `${at}.item_key`, 40),
     exercise_id, images, kind,
+    primary_muscles: muscles(raw.primary_muscles, "primary_muscles"),
+    secondary_muscles: muscles(raw.secondary_muscles, "secondary_muscles"),
     name: text(raw.name, `${at}.name`, 140, true),
     tips: text(raw.tips, `${at}.tips`, 1500),
     sets: num(raw.sets, `${at}.sets`, 1, 20, true),
@@ -112,6 +123,8 @@ export function getOverview(owner: string) {
     recent_sessions: recent,
     measurements,
     weekly_frequency: weeklyFrequency(owner, 4),
+    profile: profileDTO(owner),
+    muscle_balance: muscleBalance(plan.workouts),
   };
 }
 

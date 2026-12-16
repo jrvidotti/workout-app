@@ -76,6 +76,16 @@ describe("workout MCP server", () => {
     expect(changes[0].before.items.length).toBe(2);
   });
 
+  it("keeps the muscles of each exercise and shows the profile and the muscle balance", () => {
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", sequence: 1, items: [{ ...ITEM, primary_muscles: ["pernas"] }], reason: "x" }).isError).toBe(true);
+    ok("upsert_workout", { code: "A", title: "Pernas", sequence: 1, reason: "músculos",
+      items: [{ ...ITEM, primary_muscles: ["quadriceps", "quadriceps"], secondary_muscles: ["glutes", "hamstrings"] }] });
+    const o = ok("get_overview");
+    expect(o.plan.workouts[0].items[0].primary_muscles).toEqual(["quadriceps"]);
+    expect(o.muscle_balance.total.map((m: any) => m.muscle)).toEqual(["quadriceps", "glutes", "hamstrings"]);
+    expect(o.profile.height_cm).toBe(null);
+  });
+
   it("sets the rotation and archives", () => {
     ok("upsert_workout", { code: "A", title: "A", sequence: 1, items: [ITEM], reason: "r" });
     ok("upsert_workout", { code: "B", title: "B", sequence: 2, items: [ITEM], reason: "r" });

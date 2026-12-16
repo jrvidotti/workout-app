@@ -6,6 +6,8 @@ export function itemDTO(i: any) {
   return {
     item_key: i.item_key, exercise_id: i.exercise_id || null, name: i.name, tips: i.tips || null,
     images: Array.isArray(i.images) ? i.images : [], kind: i.kind || "strength",
+    primary_muscles: Array.isArray(i.primary_muscles) ? i.primary_muscles : [],
+    secondary_muscles: Array.isArray(i.secondary_muscles) ? i.secondary_muscles : [],
     sets: i.sets ?? null, reps: i.reps ?? null, load_kg: i.load_kg ?? null,
     rest_sec: i.rest_sec ?? null, minutes: i.minutes ?? null, notes: i.notes || null,
   };
