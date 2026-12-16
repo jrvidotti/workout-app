@@ -4,6 +4,7 @@
 	import { ChevronRight, HeartPulse, Plus, Trash2 } from '@lucide/svelte';
 	import { Offline, call, errorText } from '$lib/api';
 	import { app } from '$lib/app.svelte';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { cardioLine, history } from '$lib/cardio';
 	import { DIFFICULTY, dayLabel, duration } from '$lib/format';
 	import type { Cardio, Session } from '$lib/types';
@@ -12,6 +13,7 @@
 	let cardio = $state<Cardio[]>([]);
 	let erro = $state('');
 	const rows = $derived(sessions ? history(sessions, cardio) : null);
+	const askingCardio = $derived(cardio.find((c) => c.id === asking));
 
 	let asking = $state<string | null>(null);
 	let removing = $state(false);
@@ -69,17 +71,6 @@
 							<ChevronRight size={18} class="text-muted" />
 						</a>
 					</li>
-				{:else if asking === r.cardio.id}
-					{@const c = r.cardio}
-					<li class="rounded-2xl bg-surface p-4"><div class="flex flex-col gap-3" role="alertdialog" aria-labelledby="remover-{c.id}">
-						<p id="remover-{c.id}" class="text-sm font-semibold">Remover o cardio de {dayLabel(c.date)}?</p>
-						<p class="text-sm text-muted">{cardioLine(c)}. Não dá para desfazer.</p>
-						<div class="grid grid-cols-2 gap-2">
-							<button class="h-11 rounded-xl border border-line font-semibold" onclick={() => { asking = null; removeError = ''; }} disabled={removing}>Cancelar</button>
-							<button class="h-11 rounded-xl bg-warn font-semibold text-white disabled:opacity-60" onclick={() => remove(c.id)} disabled={removing}>{removing ? 'Removendo…' : 'Remover'}</button>
-						</div>
-						{#if removeError}<p class="text-sm text-warn" role="alert">{removeError}</p>{/if}
-					</div></li>
 				{:else}
 					{@const c = r.cardio}
 					<li class="flex items-center gap-3 rounded-2xl bg-surface py-2 pr-1 pl-4">
@@ -101,3 +92,13 @@
 		</ul>
 	{/if}
 </main>
+
+<ConfirmDialog
+	open={!!askingCardio}
+	title={askingCardio ? `Remover o cardio de ${dayLabel(askingCardio.date)}?` : ''}
+	text={askingCardio ? `${cardioLine(askingCardio)}. Não dá para desfazer.` : ''}
+	busy={removing}
+	error={removeError}
+	onconfirm={() => askingCardio && remove(askingCardio.id)}
+	oncancel={() => ((asking = null), (removeError = ''))}
+/>

@@ -3,11 +3,13 @@
 	import { Trash2 } from '@lucide/svelte';
 	import { Offline, call, errorText } from '$lib/api';
 	import { app } from '$lib/app.svelte';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { dayLabel, localToday, num } from '$lib/format';
 	import { queue } from '$lib/queue';
 	import type { Measurement } from '$lib/types';
 
 	let list = $state<Measurement[] | null>(null);
+	const askingM = $derived(list?.find((m) => m.date === asking));
 	let date = $state(localToday());
 	let weight = $state('');
 	let waist = $state('');
@@ -115,31 +117,29 @@
 			<ul class="flex flex-col divide-y divide-line-2 rounded-2xl bg-surface">
 				{#each list as m (m.date)}
 					{@const values = `${m.weight_kg !== null ? `${num(m.weight_kg)} kg` : ''}${m.weight_kg !== null && m.waist_cm !== null ? ' · ' : ''}${m.waist_cm !== null ? `${num(m.waist_cm)} cm` : ''}`}
-					{#if asking === m.date}
-						<li class="px-4 py-3"><div class="flex flex-col gap-3" role="alertdialog" aria-labelledby="remover-{m.date}">
-							<p id="remover-{m.date}" class="text-sm font-semibold">Remover as medidas de {dayLabel(m.date)}?</p>
-							<p class="num text-sm text-muted">{values}. Não dá para desfazer.</p>
-							<div class="grid grid-cols-2 gap-2">
-								<button class="h-11 rounded-xl border border-line font-semibold" onclick={() => { asking = null; removeError = ''; }} disabled={removing}>Cancelar</button>
-								<button class="h-11 rounded-xl bg-warn font-semibold text-white disabled:opacity-60" onclick={() => remove(m.date)} disabled={removing}>{removing ? 'Removendo…' : 'Remover'}</button>
-							</div>
-							{#if removeError}<p class="text-sm text-warn" role="alert">{removeError}</p>{/if}
-						</div></li>
-					{:else}
-						<li class="flex items-center gap-3 py-1 pr-1 pl-4">
-							<span class="flex-1 text-sm">{dayLabel(m.date)}</span>
-							<span class="num text-sm">{values}</span>
-							<button
-								class="flex h-11 w-11 items-center justify-center rounded-full text-muted"
-								aria-label="Remover as medidas de {dayLabel(m.date)}"
-								onclick={() => { asking = m.date; removeError = ''; }}
-							>
-								<Trash2 size={18} />
-							</button>
-						</li>
-					{/if}
+					<li class="flex items-center gap-3 py-1 pr-1 pl-4">
+						<span class="flex-1 text-sm">{dayLabel(m.date)}</span>
+						<span class="num text-sm">{values}</span>
+						<button
+							class="flex h-11 w-11 items-center justify-center rounded-full text-muted"
+							aria-label="Remover as medidas de {dayLabel(m.date)}"
+							onclick={() => { asking = m.date; removeError = ''; }}
+						>
+							<Trash2 size={18} />
+						</button>
+					</li>
 				{/each}
 			</ul>
 		{/if}
 	</section>
 </main>
+
+<ConfirmDialog
+	open={!!askingM}
+	title={askingM ? `Remover as medidas de ${dayLabel(askingM.date)}?` : ''}
+	text={askingM ? `${[askingM.weight_kg !== null ? `${num(askingM.weight_kg)} kg` : '', askingM.waist_cm !== null ? `${num(askingM.waist_cm)} cm` : ''].filter(Boolean).join(' · ')}. Não dá para desfazer.` : ''}
+	busy={removing}
+	error={removeError}
+	onconfirm={() => askingM && remove(askingM.date)}
+	oncancel={() => ((asking = null), (removeError = ''))}
+/>

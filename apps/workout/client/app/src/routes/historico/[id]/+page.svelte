@@ -5,6 +5,7 @@
 	import { ArrowLeft, Trash2 } from '@lucide/svelte';
 	import { call, errorText } from '$lib/api';
 	import { app } from '$lib/app.svelte';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { DIFFICULTY, dayLabel, duration, num } from '$lib/format';
 	import type { Session, SessionSet } from '$lib/types';
 
@@ -73,25 +74,21 @@
 			{/each}
 		</ul>
 		<section class="mt-2 pb-8">
-			{#if asking}
-				<div class="rounded-2xl border border-line bg-surface p-4" role="alertdialog" aria-labelledby="remover-titulo">
-					<p id="remover-titulo" class="font-semibold">Remover este treino do histórico?</p>
-					<p class="mt-1 text-sm text-muted">As séries anotadas somem e não dá para desfazer. O próximo treino e as últimas cargas passam a contar sem ele.</p>
-					{#if removeError}<p class="mt-2 text-sm text-warn" role="alert">{removeError}</p>{/if}
-					<div class="mt-3 flex gap-2">
-						<button class="h-11 flex-1 rounded-xl border border-line text-sm font-semibold" onclick={() => ((asking = false), (removeError = ''))} disabled={removing}>Cancelar</button>
-						<button class="h-11 flex-1 rounded-xl bg-warn text-sm font-semibold text-white disabled:opacity-60" onclick={remove} disabled={removing}>
-							{removing ? 'Removendo…' : 'Remover'}
-						</button>
-					</div>
-				</div>
-			{:else}
-				<button class="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-warn" onclick={() => (asking = true)}>
-					<Trash2 size={18} /> Remover do histórico
-				</button>
-			{/if}
+			<button class="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-warn" onclick={() => (asking = true)}>
+				<Trash2 size={18} /> Remover do histórico
+			</button>
 		</section>
 	{:else}
 		<p class="text-muted">Carregando…</p>
 	{/if}
 </main>
+
+<ConfirmDialog
+	open={asking}
+	title="Remover este treino do histórico?"
+	text="As séries anotadas somem e não dá para desfazer. O próximo treino e as últimas cargas passam a contar sem ele."
+	busy={removing}
+	error={removeError}
+	onconfirm={remove}
+	oncancel={() => ((asking = false), (removeError = ''))}
+/>

@@ -3,6 +3,7 @@
 	import { Minus, Plus, Trash2 } from '@lucide/svelte';
 	import { Offline, call, errorText } from '$lib/api';
 	import { app } from '$lib/app.svelte';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { ACTIVITIES, EFFORT, cardioLine } from '$lib/cardio';
 	import { dayLabel, localToday } from '$lib/format';
 	import { queue } from '$lib/queue';
@@ -10,6 +11,7 @@
 	import type { Activity, Cardio } from '$lib/types';
 
 	let list = $state<Cardio[] | null>(null);
+	const askingCardio = $derived(list?.find((c) => c.id === asking));
 	let activity = $state<Activity | null>(null);
 	let date = $state(localToday());
 	let minutes = $state(30);
@@ -158,33 +160,31 @@
 		{:else}
 			<ul class="flex flex-col divide-y divide-line-2 rounded-2xl bg-surface">
 				{#each list as c (c.id)}
-					{#if asking === c.id}
-						<li class="px-4 py-3"><div class="flex flex-col gap-3" role="alertdialog" aria-labelledby="remover-{c.id}">
-							<p id="remover-{c.id}" class="text-sm font-semibold">Remover o cardio de {dayLabel(c.date)}?</p>
-							<p class="text-sm text-muted">{cardioLine(c)}. Não dá para desfazer.</p>
-							<div class="grid grid-cols-2 gap-2">
-								<button class="h-11 rounded-xl border border-line font-semibold" onclick={() => { asking = null; removeError = ''; }} disabled={removing}>Cancelar</button>
-								<button class="h-11 rounded-xl bg-warn font-semibold text-white disabled:opacity-60" onclick={() => remove(c.id)} disabled={removing}>{removing ? 'Removendo…' : 'Remover'}</button>
-							</div>
-							{#if removeError}<p class="text-sm text-warn" role="alert">{removeError}</p>{/if}
-						</div></li>
-					{:else}
-						<li class="flex items-center gap-3 py-1 pr-1 pl-4">
-							<span class="min-w-0 flex-1 py-2">
-								<span class="block text-sm font-medium">{cardioLine(c)}</span>
-								<span class="block truncate text-xs text-muted">{dayLabel(c.date)}{c.note ? ` · ${c.note}` : ''}</span>
-							</span>
-							<button
-								class="flex h-11 w-11 items-center justify-center rounded-full text-muted"
-								aria-label="Remover o cardio de {dayLabel(c.date)}"
-								onclick={() => { asking = c.id; removeError = ''; }}
-							>
-								<Trash2 size={18} />
-							</button>
-						</li>
-					{/if}
+					<li class="flex items-center gap-3 py-1 pr-1 pl-4">
+						<span class="min-w-0 flex-1 py-2">
+							<span class="block text-sm font-medium">{cardioLine(c)}</span>
+							<span class="block truncate text-xs text-muted">{dayLabel(c.date)}{c.note ? ` · ${c.note}` : ''}</span>
+						</span>
+						<button
+							class="flex h-11 w-11 items-center justify-center rounded-full text-muted"
+							aria-label="Remover o cardio de {dayLabel(c.date)}"
+							onclick={() => { asking = c.id; removeError = ''; }}
+						>
+							<Trash2 size={18} />
+						</button>
+					</li>
 				{/each}
 			</ul>
 		{/if}
 	</section>
 </main>
+
+<ConfirmDialog
+	open={!!askingCardio}
+	title={askingCardio ? `Remover o cardio de ${dayLabel(askingCardio.date)}?` : ''}
+	text={askingCardio ? `${cardioLine(askingCardio)}. Não dá para desfazer.` : ''}
+	busy={removing}
+	error={removeError}
+	onconfirm={() => askingCardio && remove(askingCardio.id)}
+	oncancel={() => ((asking = null), (removeError = ''))}
+/>
