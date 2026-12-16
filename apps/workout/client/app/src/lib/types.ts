@@ -1,0 +1,85 @@
+// The shapes workout.services.app returns (apps/workout/lib/snapshot.ts on the server).
+
+export type Kind = 'strength' | 'time';
+
+export interface Item {
+	item_key: string;
+	exercise_id: string | null;
+	name: string;
+	tips: string | null;
+	images: string[];
+	kind: Kind;
+	sets: number | null;
+	reps: string | null;
+	load_kg: number | null;
+	rest_sec: number | null;
+	minutes: number | null;
+	notes: string | null;
+}
+
+export interface Workout {
+	id: string;
+	code: string;
+	title: string;
+	sequence: number;
+	active: boolean;
+	notes: string | null;
+	items: Item[];
+}
+
+export interface SessionSet {
+	item_key: string;
+	exercise_id: string | null;
+	name: string | null;
+	kind: Kind;
+	set_no: number;
+	planned_reps: string | null;
+	planned_load_kg: number | null;
+	reps_done: string | null;
+	load_kg_done: number | null;
+	minutes_done: number | null;
+	done: boolean;
+	done_at: string | null;
+}
+
+export type SessionStatus = 'In Progress' | 'Done' | 'Abandoned';
+
+export interface Session {
+	id: string;
+	workout: string | null;
+	workout_code: string | null;
+	workout_title: string | null;
+	date: string | null;
+	started_at: string | null;
+	finished_at: string | null;
+	duration_sec: number | null;
+	status: SessionStatus;
+	difficulty: number | null;
+	note: string | null;
+	client_id: string;
+	sets: SessionSet[];
+}
+
+export interface Measurement {
+	date: string;
+	weight_kg: number | null;
+	waist_cm: number | null;
+	note: string | null;
+}
+
+export interface PlanChange {
+	id: string;
+	at: string;
+	summary: string;
+	reason: string;
+}
+
+export interface Overview {
+	me: { name: string; email: string };
+	plan: { workouts: Workout[] };
+	next: Workout | null;
+	open: Session | null;
+	week: { date: string; code: string }[];
+	measurements: Measurement[];
+	changes: PlanChange[];
+}
