@@ -30,7 +30,7 @@ export function plannedReps(text: string | null | undefined): number | null {
 	return Number(m[1]);
 }
 
-function uuid(): string {
+export function uuid(): string {
 	if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
 	return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
 		const r = (Math.random() * 16) | 0;

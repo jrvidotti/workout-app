@@ -90,6 +90,8 @@ export interface Overview {
 	last_loads?: Record<string, (number | null)[]>;
 	profile?: Profile;
 	muscles?: MuscleBalance;
+	/** Cardio since Monday, oldest first; missing on an older server. */
+	cardio_week?: Cardio[];
 }
 
 export type Sex = 'male' | 'female';
@@ -124,8 +126,20 @@ export interface MuscleBalance {
 	missing: string[];
 }
 
+export type Activity = 'walk' | 'run' | 'bike' | 'volleyball' | 'other';
+
+export interface Cardio {
+	id: string;
+	date: string;
+	activity: Activity;
+	minutes: number;
+	effort: number | null;
+	note: string | null;
+}
+
 export interface Progress {
 	measurements: Measurement[];
-	weeks: { week: string; sessions: number }[];
+	/** cardio is missing on an older server. */
+	weeks: { week: string; sessions: number; cardio?: number }[];
 	profile: Profile;
 }

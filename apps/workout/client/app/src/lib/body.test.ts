@@ -31,9 +31,18 @@ describe('body', () => {
 			{ week: '2026-12-07', sessions: 2 },
 			{ week: '2026-12-14', sessions: 3 }
 		];
-		expect(constancy(w, 3)).toEqual({ weeks: 3, total: 9, avg: 3, hit: 2 });
+		expect(constancy(w, 3)).toEqual({ weeks: 3, total: 9, avg: 3, hit: 2, sessions: 9, cardio: 0 });
 		expect(constancy(w, null).hit).toBe(null);
-		expect(constancy([], 3)).toEqual({ weeks: 0, total: 0, avg: 0, hit: 0 });
+		expect(constancy([], 3)).toEqual({ weeks: 0, total: 0, avg: 0, hit: 0, sessions: 0, cardio: 0 });
+	});
+
+	it('counts cardio in the constancy, and weeks on target with both', () => {
+		const w = [
+			{ week: '2026-11-30', sessions: 2, cardio: 1 },
+			{ week: '2026-12-07', sessions: 3 },
+			{ week: '2026-12-14', sessions: 0, cardio: 2 }
+		];
+		expect(constancy(w, 3)).toEqual({ weeks: 3, total: 8, avg: 2.7, hit: 2, sessions: 5, cardio: 3 });
 	});
 
 	it('names the muscles in Portuguese and keeps an unknown one', () => {

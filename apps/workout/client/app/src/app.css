@@ -14,6 +14,8 @@
 	--color-done: #15803d;
 	--color-warn: #9a3412;
 	--color-warn-tint: #fff4ec;
+	--color-cardio: #4f46e5;
+	--color-cardio-tint: #eef0ff;
 
 	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }

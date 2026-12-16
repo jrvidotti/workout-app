@@ -62,12 +62,19 @@ export function bmiPoints(list: Measurement[], heightCm: number | null | undefin
 }
 
 /** "2026-12-14" → "14/12". */
+/** Finished workouts and cardio in one week (cardio is missing on an older server). */
+export type Week = { week: string; sessions: number; cardio?: number };
+
 export const shortDay = (date: string) => date.split('-').reverse().slice(0, 2).join('/');
 
 /** Weeks counted, sessions, average per week and weeks that reached the target (when there is one). */
-export function constancy(weeks: { week: string; sessions: number }[], target: number | null) {
-	const total = weeks.reduce((a, w) => a + w.sessions, 0);
+/** Workouts and cardio over the weeks: an activity is either one, and a week is on target when both add up to it. */
+export function constancy(weeks: Week[], target: number | null) {
+	const count = (w: Week) => w.sessions + (w.cardio ?? 0);
+	const sessions = weeks.reduce((a, w) => a + w.sessions, 0);
+	const cardio = weeks.reduce((a, w) => a + (w.cardio ?? 0), 0);
+	const total = sessions + cardio;
 	const avg = weeks.length ? Math.round((total / weeks.length) * 10) / 10 : 0;
-	const hit = target ? weeks.filter((w) => w.sessions >= target).length : null;
-	return { weeks: weeks.length, total, avg, hit };
+	const hit = target ? weeks.filter((w) => count(w) >= target).length : null;
+	return { weeks: weeks.length, total, avg, hit, sessions, cardio };
 }

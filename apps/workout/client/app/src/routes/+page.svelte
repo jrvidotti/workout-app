@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ChevronRight, MessageCircle, Play, Repeat } from '@lucide/svelte';
+	import { ChevronRight, HeartPulse, MessageCircle, Play, Plus, Repeat } from '@lucide/svelte';
 	import { app, isSessionOpen } from '$lib/app.svelte';
 	import { errorText } from '$lib/api';
 	import ChangeNotice from '$lib/components/ChangeNotice.svelte';
 	import LineChart from '$lib/components/LineChart.svelte';
+	import { activityLabel } from '$lib/cardio';
 	import { localToday, planLine, weekOf } from '$lib/format';
 	import type { Workout } from '$lib/types';
 
@@ -20,6 +21,7 @@
 		weekOf(today).map((date) => ({
 			date,
 			codes: (ov?.week ?? []).filter((w) => w.date === date).map((w) => w.code),
+			cardio: (ov?.cardio_week ?? []).filter((c) => c.date === date).map((c) => activityLabel(c.activity)),
 			label: ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'][weekOf(today).indexOf(date)]
 		}))
 	);
@@ -107,19 +109,29 @@
 		{/if}
 
 		<section class="rounded-2xl bg-surface p-4" aria-label="Semana">
-			<p class="label-caps mb-3 text-muted">Esta semana</p>
+			<div class="mb-3 flex items-center justify-between">
+				<p class="label-caps text-muted">Esta semana</p>
+				<a href={resolve('/cardio')} class="-my-2 flex h-9 items-center gap-1 rounded-full bg-cardio-tint px-3 text-sm font-medium text-cardio">
+					<Plus size={16} /> Cardio
+				</a>
+			</div>
 			<ol class="grid grid-cols-7 gap-1 text-center">
 				{#each week as d (d.date)}
+					{@const said = [d.codes.length ? `treino ${d.codes.join(', ')}` : '', d.cardio.length ? `cardio: ${d.cardio.join(', ')}` : ''].filter(Boolean).join('; ')}
 					<li class="flex flex-col items-center gap-1">
 						<span class="text-xs {d.date === today ? 'font-bold text-ink' : 'text-muted'}">{d.label}</span>
 						<span
 							class="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold {d.codes.length
 								? 'bg-done text-white'
-								: d.date === today
-									? 'border-2 border-ink'
-									: 'bg-ground text-muted'}"
-							aria-label="{d.date}{d.codes.length ? `: treino ${d.codes.join(', ')}` : ''}">{d.codes.join('') || '·'}</span
+								: d.cardio.length
+									? 'bg-cardio text-white'
+									: d.date === today
+										? 'border-2 border-ink'
+										: 'bg-ground text-muted'}"
+							aria-label="{d.date}{said ? `: ${said}` : ''}"
+							>{#if d.codes.length}{d.codes.join('')}{:else if d.cardio.length}<HeartPulse size={18} />{:else}·{/if}</span
 						>
+						<span class="h-1.5 w-1.5 rounded-full {d.codes.length && d.cardio.length ? 'bg-cardio' : ''}" aria-hidden="true"></span>
 					</li>
 				{/each}
 			</ol>
