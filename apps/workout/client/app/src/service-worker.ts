@@ -37,8 +37,12 @@ sw.addEventListener('fetch', (event) => {
 		event.respondWith(caches.match(event.request).then((hit) => hit ?? fetch(event.request)));
 		return;
 	}
-	// A screen of the app: the newest page when there is signal, the saved one when there is not.
+	// A screen of the app: the newest page when there is signal, the saved one when there is not. The page
+	// is always checked with the server (no-cache): a page the browser kept from an older version points to
+	// files that are gone, and the server answers those with the page itself, which leaves a blank screen.
 	event.respondWith(
-		fetch(event.request).catch(async () => (await caches.match(SHELL)) ?? Response.error())
+		fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' }).catch(
+			async () => (await caches.match(SHELL)) ?? Response.error()
+		)
 	);
 });
