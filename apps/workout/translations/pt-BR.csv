@@ -1,24 +1,42 @@
 Abandoned,Abandonado,# workout.doctypes.workout_session.workout_session.doctype
 Active,Ativo,# workout.doctypes.workout.workout.doctype
+advanced,Avançado
 After,Depois,# workout.doctypes.plan_change.plan_change.doctype
 Another workout is under way,Já há um treino em andamento,# apps/workout/services/app.ts:65
 At,Em,# workout.doctypes.plan_change.plan_change.doctype
 Before,Antes,# workout.doctypes.plan_change.plan_change.doctype
+beginner,Iniciante
+Birth Date,Data de nascimento
 Body Measurement,Medida corporal,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:9
 Claude,Claude,# workout.doctypes.plan_change.plan_change.doctype
 Client ID,ID do aparelho,# workout.doctypes.workout_session.workout_session.doctype
+client_id is required,client_id é obrigatório,# apps/workout/services/app.ts:57
+Coach Chat,Conversa com o assistente
 Code,Código,# workout.doctypes.workout.workout.doctype
+Daily Routine,Rotina diária
 Date,Data,# workout.doctypes.body_measurement.body_measurement.doctype
 Difficulty,Dificuldade,# workout.doctypes.workout_session.workout_session.doctype
 Difficulty must be from 1 to 5,A dificuldade vai de 1 a 5,# apps/workout/services/app.ts:115
 Done,Feito,# workout.doctypes.session_set.session_set.doctype
 Done At,Feito em,# workout.doctypes.session_set.session_set.doctype
 Duration (s),Duração (s),# workout.doctypes.workout_session.workout_session.doctype
+Error,Erro
 Exercise ID,ID do exercício,# workout.doctypes.session_set.session_set.doctype
+Failed,Falhou
+female,Feminino
 Finished At,Terminou em,# workout.doctypes.workout_session.workout_session.doctype
+Fitness Level,Condicionamento
 Free Exercise DB id,id no Free Exercise DB,# workout.doctypes.workout_item.workout_item.doctype
+Height (cm),Altura (cm)
+Height must be between 100 and 250 cm,A altura deve estar entre 100 e 250 cm
+Idle,Parado
 Images,Imagens,# workout.doctypes.workout_item.workout_item.doctype
 In Progress,Em andamento,# workout.doctypes.workout_session.workout_session.doctype
+"Injuries, limits, goal","Lesões, limites, objetivo"
+Input Tokens,Tokens de entrada
+intermediate,Intermediário
+Invalid date,Data inválida
+Invalid value for {0},Valor inválido para {0}
 Item Key,Chave do item,# workout.doctypes.session_set.session_set.doctype
 Items,Exercícios,# workout.doctypes.workout.workout.doctype
 Kind,Tipo,# workout.doctypes.session_set.session_set.doctype
@@ -26,15 +44,22 @@ Label,Nome,# workout.doctypes.mcp_token.mcp_token.doctype
 Last Used At,Último uso,# workout.doctypes.mcp_token.mcp_token.doctype
 Load (kg),Carga (kg),# workout.doctypes.workout_item.workout_item.doctype
 Load Done (kg),Carga feita (kg),# workout.doctypes.session_set.session_set.doctype
+male,Masculino
 MCP Token,Token MCP,# workout.doctypes.mcp_token.mcp_token.doctype
+Messages,Mensagens
 Minutes,Minutos,# workout.doctypes.workout_item.workout_item.doctype
 Minutes Done,Minutos feitos,# workout.doctypes.session_set.session_set.doctype
 Name,Nome,# workout.doctypes.session_set.session_set.doctype
 Note,Observação,# workout.doctypes.body_measurement.body_measurement.doctype
 Notes,Observações,# workout.doctypes.workout.workout.doctype
+on_feet,Em pé
+Output Tokens,Tokens de saída
+Pending Change,Alteração pendente
+physical,Trabalho físico
 Plan Change,Mudança no plano,# workout.doctypes.plan_change.plan_change.doctype
 Planned Load (kg),Carga planejada (kg),# workout.doctypes.session_set.session_set.doctype
 Planned Reps,Repetições planejadas,# workout.doctypes.session_set.session_set.doctype
+Primary Muscles,Músculos principais
 Reason,Motivo,# workout.doctypes.plan_change.plan_change.doctype
 Reps,Repetições,# workout.doctypes.workout_item.workout_item.doctype
 Reps Done,Repetições feitas,# workout.doctypes.session_set.session_set.doctype
@@ -43,39 +68,58 @@ Revoked,Revogado,# workout.doctypes.mcp_token.mcp_token.doctype
 Row {0}: a strength exercise needs at least one set,Linha {0}: um exercício de força precisa de pelo menos uma série,# apps/workout/doctypes/workout/workout.controller.ts:13
 Row {0}: a timed exercise needs its minutes,Linha {0}: um exercício por tempo precisa dos minutos,# apps/workout/doctypes/workout/workout.controller.ts:16
 Row {0}: images must be a list of addresses,Linha {0}: as imagens devem ser uma lista de endereços,# apps/workout/doctypes/workout/workout.controller.ts:19
+seated,Sentado
+Secondary Muscles,Músculos secundários
+sedentary,Sedentário
 Seen,Visto,# workout.doctypes.plan_change.plan_change.doctype
 Sequence,Ordem,# workout.doctypes.workout.workout.doctype
 Session Set,Série da sessão,# workout.doctypes.session_set.session_set.doctype
 Set,Série,# workout.doctypes.session_set.session_set.doctype
 Sets,Séries,# workout.doctypes.workout_item.workout_item.doctype
+Sex,Sexo
 Source,Origem,# workout.doctypes.plan_change.plan_change.doctype
 Started At,Começou em,# workout.doctypes.workout_session.workout_session.doctype
 Status,Situação,# workout.doctypes.workout_session.workout_session.doctype
+strength,força,# workout.doctypes.session_set.session_set.doctype
 Summary,Resumo,# workout.doctypes.plan_change.plan_change.doctype
+The assistant is not set up on this server,O assistente ainda não foi ligado neste servidor
+The assistant is still answering,O assistente ainda está respondendo
+The birth date is too far back,A data de nascimento está antiga demais
+The birth date must be at least 10 years ago,A data de nascimento deve ser de pelo menos 10 anos atrás
 The date cannot be in the future,A data não pode estar no futuro,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:18
+The message is too long,A mensagem está longa demais
 The start time must be within the last 24 hours,O início precisa estar nas últimas 24 horas,# apps/workout/services/app.ts:72
+There is no change waiting,Não há alteração esperando
+There is nothing to retry,Não há nada para tentar de novo
+This change is no longer waiting,Esta alteração não está mais esperando
+This conversation is too long: start a new one,A conversa ficou longa demais: comece uma nova
 This is not yours,Isto não é seu,# apps/workout/lib/owned.ts:24
 This is only for trainees,Isto é só para quem treina,# apps/workout/lib/owned.ts:34
 This workout is already closed,Este treino já foi encerrado,# apps/workout/services/app.ts:93
+time,tempo,# workout.doctypes.session_set.session_set.doctype
 Tips,Dicas,# workout.doctypes.workout_item.workout_item.doctype
 Title,Título,# workout.doctypes.workout.workout.doctype
 Token,Token,# apps/workout/services/tokens.ts:25
 Token Hash,Hash do token,# workout.doctypes.mcp_token.mcp_token.doctype
 Trainee,Aluno,# workout role
+Trainee Profile,Perfil
+Training days must be from 1 to 7,Os dias de treino devem ser de 1 a 7
+Training Days per Week,Dias de treino por semana
+Turn Started,Início da resposta
 "Type the weight, the waist or both","Informe o peso, a cintura ou os dois",# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:9
 User,Usuário,# apps/workout/lib/owned.ts:11
 Waist (cm),Cintura (cm),# workout.doctypes.body_measurement.body_measurement.doctype
 Waist must be between 40 and 200 cm,A cintura deve ficar entre 40 e 200 cm,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:15
+Waiting,Esperando
 Weight (kg),Peso (kg),# workout.doctypes.body_measurement.body_measurement.doctype
 Weight must be between 30 and 300 kg,O peso deve ficar entre 30 e 300 kg,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:12
+Working,Respondendo
 Workout,Treino,# apps/workout/doctypes/workout/workout.controller.ts:13
 Workout Code,Código do treino,# workout.doctypes.workout_session.workout_session.doctype
 Workout Item,Exercício do treino,# workout.doctypes.workout_item.workout_item.doctype
 Workout Session,Sessão de treino,# workout.doctypes.workout_session.workout_session.doctype
 Workout Title,Título do treino,# workout.doctypes.workout_session.workout_session.doctype
+Write a message,Escreva uma mensagem
 You can only write your own records,Você só pode gravar os seus próprios registros,# apps/workout/lib/owned.ts:11
-client_id is required,client_id é obrigatório,# apps/workout/services/app.ts:57
-strength,força,# workout.doctypes.session_set.session_set.doctype
-time,tempo,# workout.doctypes.session_set.session_set.doctype
 {0} is required,{0} é obrigatório,# apps/workout/lib/owned.ts:18
 {0} not found,{0} não encontrado,# apps/workout/lib/owned.ts:20

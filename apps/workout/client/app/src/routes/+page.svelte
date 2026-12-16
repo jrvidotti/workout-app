@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ChevronRight, Play, Repeat } from '@lucide/svelte';
+	import { ChevronRight, MessageCircle, Play, Repeat } from '@lucide/svelte';
 	import { app, isSessionOpen } from '$lib/app.svelte';
 	import { errorText } from '$lib/api';
 	import ChangeNotice from '$lib/components/ChangeNotice.svelte';
@@ -68,7 +68,7 @@
 			</a>
 		{:else if !next}
 			<section class="rounded-2xl bg-surface p-5">
-				<p class="font-medium">Seu plano ainda não tem treinos. Peça ao Claude para montar.</p>
+				<p class="font-medium">Seu plano ainda não tem treinos. Peça ao assistente para montar.</p>
 			</section>
 		{:else}
 			<section class="rounded-2xl bg-surface p-5" aria-label="Próximo treino">
@@ -124,6 +124,11 @@
 				{/each}
 			</ol>
 		</section>
+
+		<a href={resolve('/assistente')} class="flex h-14 items-center justify-between rounded-2xl bg-surface px-4 font-semibold">
+			<span class="flex items-center gap-2"><MessageCircle size={20} class="text-accent" /> Falar com o assistente</span>
+			<ChevronRight size={20} class="text-muted" />
+		</a>
 
 		<LineChart points={weight} label="Peso" unit="kg" />
 		<LineChart points={waist} label="Cintura" unit="cm" />

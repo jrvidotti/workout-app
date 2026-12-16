@@ -12,7 +12,7 @@ export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "202
 /** Calls per minute per token; tests lower it. */
 export const mcpLimits = { perMinute: 300 };
 
-const INSTRUCTIONS = [
+export const INSTRUCTIONS = [
   "This is one person's gym training plan, their sessions (with difficulty 1-5 and notes) and body measurements (weight, waist).",
   "Start with get_overview. To build or change workouts, pick exercises with the Free Exercise DB MCP (search_exercises, get_exercises,",
   "find_substitutes) and copy its exact `id` into exercise_id and its imageUrls into images. Write name and tips in Brazilian Portuguese.",

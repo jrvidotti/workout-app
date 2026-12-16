@@ -18,7 +18,7 @@
 
 	const path = $derived(page.url.pathname.replace(/^\/treino/, '') || '/');
 	const outside = $derived(path.startsWith('/entrar'));
-	const focused = $derived(path.startsWith('/sessao') || path.startsWith('/exercicio'));
+	const focused = $derived(path.startsWith('/sessao') || path.startsWith('/exercicio') || path.startsWith('/assistente'));
 	const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 
 	onMount(() => {
