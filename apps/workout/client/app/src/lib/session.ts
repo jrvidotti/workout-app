@@ -108,6 +108,27 @@ export function completeAll(s: LocalSession, now = Date.now()): LocalSession {
 	return { ...s, rest: null, sets: s.sets.map((r) => (r.done ? r : done(s, r, now))) };
 }
 
+/** "Concluir" on one exercise of the list: its pending sets as planned; sets already marked keep what was recorded. */
+export function completeItem(s: LocalSession, item_key: string, now = Date.now()): LocalSession {
+	return { ...s, sets: s.sets.map((r) => (r.item_key === item_key && !r.done ? done(s, r, now) : r)) };
+}
+
+/** Undoes "Concluir" on one exercise: every set of it back to pending. */
+export function uncompleteItem(s: LocalSession, item_key: string): LocalSession {
+	return {
+		...s,
+		sets: s.sets.map((r) =>
+			r.item_key === item_key ? { ...r, reps_done: null, load_kg_done: null, minutes_done: null, done: false, done_at: null } : r
+		)
+	};
+}
+
+/** How many sets of one exercise are done, of how many. */
+export function itemProgress(s: LocalSession, item_key: string): { done: number; total: number } {
+	const rows = s.sets.filter((r) => r.item_key === item_key);
+	return { done: rows.filter((r) => r.done).length, total: rows.length };
+}
+
 export const hasProgress = (s: LocalSession) => s.sets.some((r) => r.done);
 
 /** The session's reference for the server: its id once known, else its client_id. */

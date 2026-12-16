@@ -2,15 +2,15 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { ArrowLeft, CheckCheck, Dumbbell, Repeat, Timer, X } from '@lucide/svelte';
+	import { ArrowLeft, Check, CheckCheck, ChevronRight, Dumbbell, Repeat, Timer, X } from '@lucide/svelte';
 	import { app } from '$lib/app.svelte';
 	import { errorText } from '$lib/api';
 	import DifficultyPicker from '$lib/components/DifficultyPicker.svelte';
-	import RestBar from '$lib/components/RestBar.svelte';
-	import SetRow from '$lib/components/SetRow.svelte';
+	import SessionRest from '$lib/components/SessionRest.svelte';
 	import { planLine } from '$lib/format';
-	import { completeAll, hasProgress, markSet, unmarkSet, type SetPatch } from '$lib/session';
-	import { addRest, elapsed, formatClock } from '$lib/timer';
+	import { completeAll, hasProgress, itemProgress } from '$lib/session';
+	import { elapsed, formatClock } from '$lib/timer';
+	import { keepAwake } from '$lib/wake';
 	import type { Workout } from '$lib/types';
 
 	let now = $state(Date.now());
@@ -28,26 +28,16 @@
 	onMount(() => {
 		if (!app.session) void goto(resolve('/'));
 		const tick = setInterval(() => (now = Date.now()), 250);
-		// Keep the screen on during the workout, where the browser allows it.
-		let lock: any = null;
-		const wake = async () => {
-			try {
-				if (document.visibilityState === 'visible' && 'wakeLock' in navigator) lock = await (navigator as any).wakeLock.request('screen');
-			} catch {
-				lock = null;
-			}
-		};
-		void wake();
-		document.addEventListener('visibilitychange', wake);
+		const release = keepAwake();
 		return () => {
 			clearInterval(tick);
-			document.removeEventListener('visibilitychange', wake);
-			void lock?.release?.();
+			release();
 		};
 	});
 
-	const edit = (item_key: string, set_no: number, patch: SetPatch) => s && app.update(markSet(s, item_key, set_no, patch));
-	const unmark = (item_key: string, set_no: number) => s && app.update(unmarkSet(s, item_key, set_no));
+	function undo(item_key: string, name: string) {
+		if (confirm(`Desmarcar ${name}? As séries dele voltam a ficar pendentes.`)) app.unmarkItem(item_key);
+	}
 	const all = () => s && app.update(completeAll(s));
 
 	async function finish() {
@@ -112,28 +102,39 @@
 
 	<main class="flex flex-col gap-3 px-4 pt-4 {s.rest ? 'pb-32' : 'pb-10'}">
 		{#each s.items as item, pos (item.item_key)}
-			{@const rows = s.sets.filter((r) => r.item_key === item.item_key)}
-			<article class="rounded-2xl bg-surface p-4">
-				<a href={resolve('/exercicio/[pos]', { pos: String(pos) })} class="flex gap-3">
+			{@const p = itemProgress(s, item.item_key)}
+			{@const complete = p.total > 0 && p.done === p.total}
+			<article class="flex items-center gap-3 rounded-2xl bg-surface p-3 {complete ? 'opacity-70' : ''}">
+				<a href={resolve('/exercicio/[pos]', { pos: String(pos) })} class="flex min-w-0 flex-1 items-center gap-3">
 					{#if item.images[0]}
 						<img src={item.images[0]} alt="" class="h-16 w-16 shrink-0 rounded-xl bg-ground object-cover" loading="lazy" />
 					{:else}
 						<span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-ground text-muted"><Dumbbell /></span>
 					{/if}
-					<span class="min-w-0">
+					<span class="min-w-0 flex-1">
 						<span class="block font-semibold">{item.name}</span>
 						<span class="block text-sm text-muted">{planLine(item)}</span>
-						{#if item.notes}<span class="block text-xs text-muted">{item.notes}</span>{/if}
+						{#if p.done > 0 && !complete}
+							<span class="block text-xs font-medium text-accent">{p.done} de {p.total} séries</span>
+						{:else if item.notes}
+							<span class="block truncate text-xs text-muted">{item.notes}</span>
+						{/if}
 					</span>
+					<ChevronRight size={18} class="shrink-0 text-muted" />
 				</a>
-				<div class="mt-3">
-					<SetRow
-						sets={rows}
-						onMark={(n) => app.mark(item.item_key, n)}
-						onEdit={(n, p) => edit(item.item_key, n, p)}
-						onUnmark={(n) => unmark(item.item_key, n)}
-					/>
-				</div>
+				{#if complete}
+					<button
+						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-done text-white"
+						aria-label="{item.name} concluído. Desmarcar"
+						onclick={() => undo(item.item_key, item.name)}><Check size={22} /></button
+					>
+				{:else}
+					<button
+						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-line text-muted"
+						aria-label="Concluir {item.name}"
+						onclick={() => app.markItem(item.item_key)}><Check size={22} /></button
+					>
+				{/if}
 			</article>
 		{/each}
 
@@ -163,16 +164,5 @@
 		</section>
 	</main>
 
-	{#if s.rest}
-		<RestBar
-			endsAt={s.rest.endsAt}
-			{now}
-			onAdd={() => app.setRest({ ...s.rest!, endsAt: addRest(s.rest!.endsAt, 15) })}
-			onSkip={() => app.setRest(null)}
-			onEnd={() => {
-				const ended = s.rest?.endsAt;
-				setTimeout(() => app.session?.rest?.endsAt === ended && app.setRest(null), 1500);
-			}}
-		/>
-	{/if}
+	<SessionRest {now} />
 {/if}

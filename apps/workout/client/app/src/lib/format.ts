@@ -2,7 +2,7 @@
 import type { Item } from './types.ts';
 
 export const kg = (v: number | null | undefined) =>
-	v === null || v === undefined ? 'peso corporal' : `${String(v).replace('.', ',')} kg`;
+	v === null || v === undefined ? 'carga a definir' : `${String(v).replace('.', ',')} kg`;
 
 export const num = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
 
@@ -13,6 +13,19 @@ export function planLine(i: Item): string {
 	if (i.load_kg !== null) parts.push(kg(i.load_kg));
 	if (i.rest_sec) parts.push(`descanso ${i.rest_sec} s`);
 	return parts.join(' · ');
+}
+
+/** The caption under one set: "planejado 8 × 40 kg", or "planejado 12-15 · carga a definir" when the plan
+ *  left the load empty (it may be dumbbells or a machine, so never say body weight); nothing for time. */
+export function plannedSet(r: { kind: string; planned_reps: string | null; planned_load_kg: number | null }): string {
+	if (r.kind === 'time') return '';
+	const reps = r.planned_reps ?? '?';
+	return r.planned_load_kg === null ? `planejado ${reps} · carga a definir` : `planejado ${reps} × ${kg(r.planned_load_kg)}`;
+}
+
+/** The positions of the exercises before and after `pos` in a list of `total`, or null at either end. */
+export function exerciseNav(pos: number, total: number): { prev: number | null; next: number | null } {
+	return { prev: pos > 0 ? pos - 1 : null, next: pos + 1 < total ? pos + 1 : null };
 }
 
 const WEEKDAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];

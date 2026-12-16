@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeAll, fromServer, hasProgress, markSet, newLocalSession, plannedReps, toSaveArgs, unmarkSet } from './session.ts';
+import { completeAll, completeItem, fromServer, hasProgress, itemProgress, markSet, newLocalSession, plannedReps, toSaveArgs, uncompleteItem, unmarkSet } from './session.ts';
 import type { Workout } from './types.ts';
 
 const item = (over: object) => ({
@@ -18,6 +18,30 @@ const B: Workout = {
 const NOW = Date.UTC(2026, 11, 16, 10, 0, 0);
 
 describe('session', () => {
+	it('completeItem marks every pending set of one exercise as planned and keeps what was already recorded', () => {
+		let s = markSet(newLocalSession(B, NOW), 'sup', 2, { reps_done: 6, load_kg_done: 42.5 }, NOW);
+		s = completeItem(s, 'sup', NOW + 1000);
+		const sup = s.sets.filter((r) => r.item_key === 'sup');
+		expect(sup.every((r) => r.done)).toBe(true);
+		expect(sup[0]).toMatchObject({ reps_done: 8, load_kg_done: 40, done_at: '2026-12-16T10:00:01.000Z' });
+		expect(sup[1]).toMatchObject({ reps_done: 6, load_kg_done: 42.5, done_at: '2026-12-16T10:00:00.000Z' });
+		expect(s.sets.filter((r) => r.item_key !== 'sup').some((r) => r.done)).toBe(false);
+		expect(completeItem(s, 'est', NOW).sets.find((r) => r.item_key === 'est')).toMatchObject({ done: true, minutes_done: 15 });
+	});
+
+	it('uncompleteItem clears every set of one exercise only', () => {
+		let s = completeItem(completeItem(newLocalSession(B, NOW), 'sup', NOW), 'rem', NOW);
+		s = uncompleteItem(s, 'sup');
+		expect(s.sets.filter((r) => r.item_key === 'sup').some((r) => r.done || r.reps_done !== null)).toBe(false);
+		expect(s.sets.filter((r) => r.item_key === 'rem').every((r) => r.done)).toBe(true);
+	});
+
+	it('itemProgress counts done and total sets of one exercise', () => {
+		const s = markSet(newLocalSession(B, NOW), 'rem', 1, undefined, NOW);
+		expect(itemProgress(s, 'rem')).toEqual({ done: 1, total: 3 });
+		expect(itemProgress(s, 'sup')).toEqual({ done: 0, total: 4 });
+	});
+
 	// The screens hand over Svelte 5 $state proxies, which structuredClone refuses
 	// (Safari: "The object can not be cloned."). Starting a workout must still work.
 	const proxied = <T extends object>(o: T): T =>

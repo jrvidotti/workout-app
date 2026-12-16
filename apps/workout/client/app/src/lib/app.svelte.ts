@@ -3,7 +3,7 @@
 // sent through the queue, so a gym without signal loses nothing.
 import { Offline, ServerError, call, logout } from './api.ts';
 import { queue } from './queue.ts';
-import { fromServer, markSet, newLocalSession, ref, toSaveArgs, type LocalSession } from './session.ts';
+import { completeItem, fromServer, markSet, newLocalSession, ref, toSaveArgs, uncompleteItem, type LocalSession } from './session.ts';
 import { store } from './store.ts';
 import { SYNC_GRACE_MS, showPendingNotice } from './sync.ts';
 import type { Overview, Workout } from './types.ts';
@@ -163,8 +163,24 @@ class AppState {
 	/** Marks a set as planned and starts that exercise's rest, unless it was the last set left. */
 	mark(item_key: string, set_no: number): void {
 		const s = this.session;
+		if (s) this.update(this.withRest(s, markSet(s, item_key, set_no), item_key));
+	}
+
+	/** "Concluir" on the list: the whole exercise as planned, then its rest before the next one. */
+	markItem(item_key: string): void {
+		const s = this.session;
+		if (s) this.update(this.withRest(s, completeItem(s, item_key), item_key));
+	}
+
+	/** Undoes "Concluir" on the list; a rest started by that exercise stops too. */
+	unmarkItem(item_key: string): void {
+		const s = this.session;
 		if (!s) return;
-		const next = markSet(s, item_key, set_no);
+		const next = uncompleteItem(s, item_key);
+		this.update({ ...next, rest: next.rest?.item_key === item_key ? null : next.rest });
+	}
+
+	private withRest(s: LocalSession, next: LocalSession, item_key: string): LocalSession {
 		const item = s.items.find((i) => i.item_key === item_key);
 		const left = next.sets.some((r) => !r.done);
 		const rest = !left
@@ -172,7 +188,7 @@ class AppState {
 			: item && item.kind !== 'time' && item.rest_sec
 				? { endsAt: Date.now() + item.rest_sec * 1000, item_key }
 				: next.rest;
-		this.update({ ...next, rest });
+		return { ...next, rest };
 	}
 
 	/** The rest changes only on this phone: +15 s, Pular, or its end. */
