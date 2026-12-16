@@ -135,7 +135,7 @@ class AppState {
 
 	/** Starts a workout now; without signal it starts on the phone and reaches the server later. */
 	async start(w: Workout): Promise<void> {
-		const s = newLocalSession(w, Date.now());
+		const s = newLocalSession(w, Date.now(), this.overview?.last_loads ?? {});
 		this.reopened = true; // the start itself opens the session screen
 		const args = { workout: w.id, client_id: s.client_id, started_at: s.started_at };
 		this.setSession(s);

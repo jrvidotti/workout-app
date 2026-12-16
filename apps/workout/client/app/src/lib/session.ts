@@ -38,7 +38,21 @@ function uuid(): string {
  *  can not be cloned."); everything here is plain JSON, so a JSON round trip copies it safely. */
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-function plannedRows(items: Item[]): SessionSet[] {
+/** Loads by set number (index 0 is set 1) from the last time, keyed by `exerciseKey`. */
+export type LastLoads = Record<string, (number | null)[]>;
+
+/** The key that ties one exercise across workouts: its Free Exercise DB id, else its name (as the server makes it). */
+export const exerciseKey = (r: { exercise_id?: string | null; name?: string | null }) =>
+	r.exercise_id || 'name:' + String(r.name ?? '').trim().toLowerCase();
+
+/** Set `set_no`'s load from last time: the same set, else the nearest earlier one with a load, else the first. */
+function lastLoad(loads: (number | null)[] | undefined, set_no: number): number | null {
+	if (!loads) return null;
+	for (let i = Math.min(set_no, loads.length) - 1; i >= 0; i--) if (loads[i] != null) return loads[i];
+	return loads.find((l) => l != null) ?? null;
+}
+
+function plannedRows(items: Item[], last: LastLoads): SessionSet[] {
 	const rows: SessionSet[] = [];
 	for (const i of items) {
 		const base = {
@@ -46,16 +60,21 @@ function plannedRows(items: Item[]): SessionSet[] {
 			reps_done: null, load_kg_done: null, minutes_done: null, done: false, done_at: null
 		};
 		if (i.kind === 'time') rows.push({ ...base, set_no: 1, planned_reps: null, planned_load_kg: null });
-		else for (let n = 1; n <= (i.sets ?? 0); n++) rows.push({ ...base, set_no: n, planned_reps: i.reps, planned_load_kg: i.load_kg });
+		else {
+			const loads = last[exerciseKey(i)];
+			for (let n = 1; n <= (i.sets ?? 0); n++)
+				rows.push({ ...base, set_no: n, planned_reps: i.reps, planned_load_kg: i.load_kg, load_kg_done: lastLoad(loads, n) });
+		}
 	}
 	return rows;
 }
 
-export function newLocalSession(w: Workout, now: number): LocalSession {
+/** A new session from the plan; each set's load starts as what was used last time, when known. */
+export function newLocalSession(w: Workout, now: number, last: LastLoads = {}): LocalSession {
 	const items = copy(w.items);
 	return {
 		client_id: uuid(), id: null, workout: w.id, workout_code: w.code, workout_title: w.title,
-		started_at: new Date(now).toISOString(), items, sets: plannedRows(items), rest: null
+		started_at: new Date(now).toISOString(), items, sets: plannedRows(items, last), rest: null
 	};
 }
 
