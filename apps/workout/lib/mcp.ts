@@ -3,7 +3,7 @@
 // the body, the answer as the body, no SSE and no session. services/mcp.ts checks the token and runs
 // everything as the token's owner. The protocol part follows treino-tech's apps/training/lib/mcp.ts.
 import { MUSCLES } from "./muscles";
-import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout, deleteSession, deleteMeasurement } from "./plan_tools";
+import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout, deleteSession, deleteMeasurement, logCardio, deleteCardio } from "./plan_tools";
 
 export const SERVER_NAME = "workout";
 export const SERVER_VERSION = "0.1.0";
@@ -16,7 +16,7 @@ export const INSTRUCTIONS = [
   "This is one person's gym training plan, their sessions (with difficulty 1-5 and notes) and body measurements (weight, waist).",
   "Start with get_overview. To build or change workouts, pick exercises with the Free Exercise DB MCP (search_exercises, get_exercises,",
   "find_substitutes) and copy its exact `id` into exercise_id and its imageUrls into images. Write name and tips in Brazilian Portuguese.",
-  "Before any write (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement), show the person what will change and write only after they say yes",
+  "Before any write (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio), show the person what will change and write only after they say yes",
   "in the conversation. Every write needs `reason`, in Portuguese: the app shows it to the person with the change.",
   "upsert_workout replaces the whole list of items of that workout code; send every exercise that stays.",
   "Copy each exercise's primaryMuscles and secondaryMuscles from the Free Exercise DB into primary_muscles and secondary_muscles:",
@@ -53,12 +53,12 @@ type McpTool = { name: string; title: string; description: string; inputSchema: 
 export const MCP_TOOLS: McpTool[] = [
   {
     name: "get_overview", title: "Overview",
-    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 finished sessions (id, difficulty, notes, sets done) the last 12 weeks of measurements, the finished sessions per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out).",
+    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 finished sessions (id, difficulty, notes, sets done), the last 10 cardio logged outside the plan (recent_cardio), the last 12 weeks of measurements, the finished sessions and cardio per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out).",
     inputSchema: object({}), handler: (o) => getOverview(o),
   },
   {
     name: "list_sessions", title: "Sessions",
-    description: "Sessions between two dates (default: the last 30 days), with every set planned and done.",
+    description: "Sessions between two dates (default: the last 30 days), with every set planned and done, and the cardio logged in those days.",
     inputSchema: object({ from: dateProp("first day, YYYY-MM-DD"), to: dateProp("last day, YYYY-MM-DD") }), handler: listSessions,
   },
   {
@@ -105,6 +105,25 @@ export const MCP_TOOLS: McpTool[] = [
     description: "Removes the body measurements (weight, waist, note) logged on one day, for example a wrong weight; it cannot be undone. Use the date from list_measurements or get_overview. Only after the person agreed in the conversation.",
     inputSchema: object({ date: dateProp("the day of the measurements, YYYY-MM-DD"), reason: reasonProp }, ["date", "reason"]),
     handler: deleteMeasurement,
+  },
+  {
+    name: "log_cardio", title: "Log cardio", write: true,
+    description: "Logs cardio done outside the plan (walk, run, bike, volleyball or other) on a day: minutes and, if the person said it, effort from 1 (very easy) to 5 (very hard) and a short note. It counts in the weekly frequency. date defaults to today and cannot be in the future. Only after the person agreed in the conversation.",
+    inputSchema: object({
+      date: dateProp("the day, YYYY-MM-DD; today if left out"),
+      activity: { type: "string", enum: ["walk", "run", "bike", "volleyball", "other"], description: "walk, run, bike, volleyball or other (say which in note)" },
+      minutes: { type: "integer", minimum: 1, maximum: 600, description: "duration in minutes" },
+      effort: { type: "integer", minimum: 1, maximum: 5, description: "1 very easy to 5 very hard" },
+      note: str("optional, in Portuguese"),
+      reason: reasonProp,
+    }, ["activity", "minutes", "reason"]),
+    handler: logCardio,
+  },
+  {
+    name: "delete_cardio", title: "Remove a cardio", write: true,
+    description: "Removes one logged cardio (for example logged twice or by mistake); it cannot be undone. Use the id from get_overview's recent_cardio or list_sessions' cardio. Only after the person agreed in the conversation.",
+    inputSchema: object({ id: str("cardio id"), reason: reasonProp }, ["id", "reason"]),
+    handler: deleteCardio,
   },
 ];
 

@@ -181,6 +181,19 @@ describe("coach chat", () => {
     expect(card.title).toBe("Medidas removidas");
   });
 
+  it("shows cardio logging as a change and logs it only on Confirmar", () => {
+    trainee("c@x.com");
+    replies.push(msg([use("k1", "log_cardio", { date: "2026-12-15", activity: "volleyball", minutes: 90, effort: 4, reason: "Vôlei de ontem" })], "tool_use"));
+    let v = say("c@x.com", "joguei vôlei ontem 1h30, esforço 4");
+    let card = v.entries.find((e: any) => e.id === "k1");
+    expect(card.status).toBe("pending");
+    expect(card.title).toBe("Registrar cardio de 15/12/2026");
+    expect(card.lines).toEqual(["Vôlei · 90 min · esforço 4"]);
+    expect(ddcore.db.count("Cardio Session", [["user", "=", "c@x.com"]] as any)).toBe(0);
+    as("c@x.com", () => call(confirm, { approve: true, id: "k1" }));
+    expect(ddcore.db.count("Cardio Session", [["user", "=", "c@x.com"]] as any)).toBe(1);
+  });
+
   it("allows one change at a time", () => {
     trainee("c@x.com");
     workout("c@x.com", "A", 1);

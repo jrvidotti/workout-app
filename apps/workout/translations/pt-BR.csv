@@ -1,13 +1,17 @@
 Abandoned,Abandonado,# workout.doctypes.workout_session.workout_session.doctype
 Active,Ativo,# workout.doctypes.workout.workout.doctype
+Activity,Atividade
 advanced,Avançado
 After,Depois,# workout.doctypes.plan_change.plan_change.doctype
 Another workout is under way,Já há um treino em andamento,# apps/workout/services/app.ts:65
 At,Em,# workout.doctypes.plan_change.plan_change.doctype
 Before,Antes,# workout.doctypes.plan_change.plan_change.doctype
 beginner,Iniciante
+bike,bicicleta
 Birth Date,Data de nascimento
 Body Measurement,Medida corporal,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:9
+Cardio Session,Cardio
+Choose the activity,Escolha a atividade
 Claude,Claude,# workout.doctypes.plan_change.plan_change.doctype
 Client ID,ID do aparelho,# workout.doctypes.workout_session.workout_session.doctype
 client_id is required,client_id é obrigatório,# apps/workout/services/app.ts:57
@@ -20,6 +24,8 @@ Difficulty must be from 1 to 5,A dificuldade vai de 1 a 5,# apps/workout/service
 Done,Feito,# workout.doctypes.session_set.session_set.doctype
 Done At,Feito em,# workout.doctypes.session_set.session_set.doctype
 Duration (s),Duração (s),# workout.doctypes.workout_session.workout_session.doctype
+Effort (1-5),Esforço (1-5)
+Effort must be between 1 and 5,O esforço precisa ficar entre 1 e 5
 Error,Erro
 Exercise ID,ID do exercício,# workout.doctypes.session_set.session_set.doctype
 Failed,Falhou
@@ -50,10 +56,12 @@ MCP Token,Token MCP,# workout.doctypes.mcp_token.mcp_token.doctype
 Messages,Mensagens
 Minutes,Minutos,# workout.doctypes.workout_item.workout_item.doctype
 Minutes Done,Minutos feitos,# workout.doctypes.session_set.session_set.doctype
+Minutes must be between 1 and 600,Os minutos precisam ficar entre 1 e 600
 Name,Nome,# workout.doctypes.session_set.session_set.doctype
 Note,Observação,# workout.doctypes.body_measurement.body_measurement.doctype
 Notes,Observações,# workout.doctypes.workout.workout.doctype
 on_feet,Em pé
+other,outro
 Output Tokens,Tokens de saída
 Pending Change,Alteração pendente
 physical,Trabalho físico
@@ -69,6 +77,7 @@ Revoked,Revogado,# workout.doctypes.mcp_token.mcp_token.doctype
 Row {0}: a strength exercise needs at least one set,Linha {0}: um exercício de força precisa de pelo menos uma série,# apps/workout/doctypes/workout/workout.controller.ts:13
 Row {0}: a timed exercise needs its minutes,Linha {0}: um exercício por tempo precisa dos minutos,# apps/workout/doctypes/workout/workout.controller.ts:16
 Row {0}: images must be a list of addresses,Linha {0}: as imagens devem ser uma lista de endereços,# apps/workout/doctypes/workout/workout.controller.ts:19
+run,corrida
 seated,Sentado
 Secondary Muscles,Músculos secundários
 sedentary,Sedentário
@@ -109,9 +118,11 @@ Training Days per Week,Dias de treino por semana
 Turn Started,Início da resposta
 "Type the weight, the waist or both","Informe o peso, a cintura ou os dois",# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:9
 User,Usuário,# apps/workout/lib/owned.ts:11
+volleyball,vôlei
 Waist (cm),Cintura (cm),# workout.doctypes.body_measurement.body_measurement.doctype
 Waist must be between 40 and 200 cm,A cintura deve ficar entre 40 e 200 cm,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:15
 Waiting,Esperando
+walk,caminhada
 Weight (kg),Peso (kg),# workout.doctypes.body_measurement.body_measurement.doctype
 Weight must be between 30 and 300 kg,O peso deve ficar entre 30 e 300 kg,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:12
 Working,Respondendo

@@ -2,7 +2,7 @@ import "@ddcore/sdk/test";
 import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
 import {
   overview, startSession, saveSession, finishSession, abandonSession, getSession, listSessions,
-  saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress, deleteSession, deleteMeasurement,
+  saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress, deleteSession, deleteMeasurement, saveCardio, deleteCardio, listCardio,
 } from "./app";
 
 const call = (fn: any, args: any = {}) => (fn.fn ?? fn.handler ?? fn)(args, {});
@@ -329,5 +329,41 @@ describe("deleteMeasurement", () => {
       expect(() => call(deleteMeasurement, { date: "" })).toThrow();
     });
     as("s@x.com", () => { expect(call(listMeasurements, {}).length).toBe(1); });
+  });
+});
+
+describe("cardio", () => {
+  it("logs cardio, lists it newest first, and counts it in the week", () => {
+    setup();
+    const today = ddcore.utils.nowdate();
+    as("s@x.com", () => {
+      const v = call(saveCardio, { date: today, activity: "volleyball", minutes: 90, effort: 4, note: "jogo bom", client_id: "c1" });
+      expect({ ...v, id: undefined }).toEqual({ id: undefined, date: today, activity: "volleyball", minutes: 90, effort: 4, note: "jogo bom" });
+      // the same client_id again (a retry from the phone) does not log it twice
+      expect(call(saveCardio, { date: today, activity: "volleyball", minutes: 90, effort: 4, client_id: "c1" }).id).toBe(v.id);
+      call(saveCardio, { date: ddcore.utils.addDays(today, -1), activity: "walk", minutes: 30, client_id: "c2" });
+      const list = call(listCardio, {});
+      expect(list.map((c: any) => c.activity)).toEqual(["volleyball", "walk"]);
+      const ov = call(overview);
+      expect(ov.cardio_week.filter((c: any) => c.date === today).map((c: any) => c.activity)).toEqual(["volleyball"]);
+      const p = call(progress, { weeks: 4 });
+      expect(p.weeks[3].cardio).toBeGreaterThanOrEqual(1);
+      expect(p.weeks[3].sessions).toBe(0);
+    });
+  });
+
+  it("refuses a bad activity, and removes only the person's own cardio", () => {
+    setup();
+    trainee("t@x.com");
+    let id = "";
+    as("s@x.com", () => {
+      expect(() => call(saveCardio, { activity: "swim", minutes: 30, client_id: "x" })).toThrow();
+      id = call(saveCardio, { activity: "run", minutes: 25, effort: 3, client_id: "c3" }).id;
+    });
+    as("t@x.com", () => { expect(() => call(deleteCardio, { id })).toThrow(); });
+    as("s@x.com", () => {
+      expect(call(deleteCardio, { id })).toEqual({ ok: true });
+      expect(call(listCardio, {}).length).toBe(0);
+    });
   });
 });

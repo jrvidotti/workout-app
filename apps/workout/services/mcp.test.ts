@@ -45,7 +45,7 @@ describe("workout MCP server", () => {
     expect(init.instructions).toContain("Free Exercise DB");
     expect(rpc("initialize", { protocolVersion: "1999-01-01" }).result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
     const names = rpc("tools/list").result.tools.map((t: any) => t.name).sort();
-    expect(names).toEqual(["archive_workout", "delete_measurement", "delete_session", "get_overview", "list_measurements", "list_plan_changes", "list_sessions", "set_rotation", "upsert_workout"]);
+    expect(names).toEqual(["archive_workout", "delete_cardio", "delete_measurement", "delete_session", "get_overview", "list_measurements", "list_plan_changes", "list_sessions", "log_cardio", "set_rotation", "upsert_workout"]);
   });
 
   it("refuses a write without a reason or with a bad exercise id", () => {
@@ -135,6 +135,31 @@ describe("workout MCP server", () => {
     const c = ok("list_plan_changes", {}).changes[0];
     expect(c.reason).toBe("peso errado");
     expect(c.summary).toContain("Medidas de 01/12/2026 removidas");
+  });
+
+  it("logs and removes cardio with a reason, and shows it in the overview and the sessions", () => {
+    const today = ddcore.utils.nowdate();
+    expect(tool("log_cardio", { activity: "volleyball", minutes: 90 }).isError).toBe(true);
+    expect(tool("log_cardio", { activity: "swim", minutes: 30, reason: "x" }).isError).toBe(true);
+    expect(tool("log_cardio", { activity: "run", minutes: 30, date: ddcore.utils.addDays(today, 1), reason: "x" }).isError).toBe(true);
+    const c = ok("log_cardio", { activity: "volleyball", minutes: 90, effort: 4, note: "jogo", reason: "vôlei de hoje" }).cardio;
+    expect({ ...c, id: undefined }).toEqual({ id: undefined, date: today, activity: "volleyball", minutes: 90, effort: 4, note: "jogo" });
+    const ov = ok("get_overview");
+    expect(ov.recent_cardio[0].id).toBe(c.id);
+    expect(ov.weekly_frequency[3].cardio).toBe(1);
+    expect(ok("list_sessions", {}).cardio.map((x: any) => x.id)).toEqual([c.id]);
+    let ch = ok("list_plan_changes", {}).changes[0];
+    expect(ch.reason).toBe("vôlei de hoje");
+    expect(ch.summary).toContain("Cardio registrado: vôlei · 90 min · esforço 4");
+    trainee("o@x.com");
+    const other = ddcore.newDoc("Cardio Session", { user: "o@x.com", date: today, activity: "run", minutes: 20 } as any).insert(SYSTEM) as any;
+    expect(tool("delete_cardio", { id: c.id }).isError).toBe(true);
+    expect(tool("delete_cardio", { id: other.id, reason: "x" }).isError).toBe(true);
+    expect(ok("delete_cardio", { id: c.id, reason: "lancei em dobro" })).toEqual({ deleted: c.id });
+    expect(ddcore.db.exists("Cardio Session", c.id)).toBeFalsy();
+    expect(ddcore.db.exists("Cardio Session", other.id)).toBeTruthy();
+    ch = ok("list_plan_changes", {}).changes[0];
+    expect(ch.summary).toContain("Cardio removido: vôlei");
   });
 
   it("gives the frequency of the last 4 weeks, this week last", () => {

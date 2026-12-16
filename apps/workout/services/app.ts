@@ -9,6 +9,7 @@ import { parseInstant, siteStamp, siteDate, mondayOf } from "../lib/dates";
 import { profileDoc, profileDTO } from "../lib/profile";
 import { muscleBalance } from "../lib/muscles";
 import { weeklyFrequency } from "../lib/plan_tools";
+import { cardioList, insertCardio } from "../lib/cardio";
 
 const SYSTEM = { ignorePermissions: true } as any;
 const H = 3600 * 1000;
@@ -94,6 +95,7 @@ export const overview = traineeMethod(() => {
     last_loads: lastLoads(user),
     profile: profileDTO(user),
     muscles: muscleBalance(plan.workouts),
+    cardio_week: cardioList(user, monday).reverse(),
   };
 });
 
@@ -231,6 +233,18 @@ export const deleteMeasurement = traineeMethod((args: any) => {
   } as any) as any[] : [];
   if (!found.length) ddcore.throw(_("{0} not found", [_("Body Measurement")]), { type: "DoesNotExistError" });
   ddcore.deleteDoc("Body Measurement", found[0].id, SYSTEM);
+  return { ok: true };
+});
+
+export const saveCardio = traineeMethod((args: any) => insertCardio(me(), {
+  date: args.date, activity: args.activity, minutes: args.minutes, effort: args.effort, note: args.note, client_id: args.client_id,
+}));
+
+export const listCardio = traineeMethod((args: any) => cardioList(me(), args.from || undefined, args.to || undefined, Math.min(Number(args.limit) || 200, 500)));
+
+export const deleteCardio = traineeMethod((args: any) => {
+  const c = loadOwned("Cardio Session", args.id);
+  ddcore.deleteDoc("Cardio Session", c.id, SYSTEM);
   return { ok: true };
 });
 

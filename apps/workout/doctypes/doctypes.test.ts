@@ -52,6 +52,21 @@ describe("Body Measurement", () => {
   });
 });
 
+describe("Cardio Session", () => {
+  const cardio = (user: string, f: Record<string, any>) => ddcore.newDoc("Cardio Session", { user, ...f } as any).insert(SYSTEM);
+  it("checks the activity, the minutes, the effort and the date", () => {
+    trainee("t1@x.com");
+    expect(() => cardio("t1@x.com", { date: "2026-12-01", activity: "swim", minutes: 30 })).toThrow();
+    expect(() => cardio("t1@x.com", { date: "2026-12-01", activity: "run", minutes: 0 })).toThrow();
+    expect(() => cardio("t1@x.com", { date: "2026-12-01", activity: "run", minutes: 30, effort: 6 })).toThrow();
+    expect(() => cardio("t1@x.com", { date: ddcore.utils.addDays(ddcore.utils.nowdate(), 1), activity: "run", minutes: 30 })).toThrow();
+    const c = cardio("t1@x.com", { date: "2026-12-01", activity: "volleyball", minutes: 90, effort: 4 });
+    expect(c.minutes).toBe(90);
+    // more than one on the same day is fine (a walk and volleyball)
+    expect(cardio("t1@x.com", { date: "2026-12-01", activity: "walk", minutes: 20 }).activity).toBe("walk");
+  });
+});
+
 describe("ownership", () => {
   it("refuses a user other than the session's", () => {
     trainee("t1@x.com"); trainee("t2@x.com");

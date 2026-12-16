@@ -5,11 +5,12 @@
 //   POST /v1/messages over ddcore.http.
 // - The app's tools (lib/mcp.ts) run here as the person. Claude reaches the Free Exercise DB itself,
 //   through the MCP connector.
-// - A tool that writes (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement) never runs on Claude's word: the
+// - A tool that writes (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio) never runs on Claude's word: the
 //   turn stops, the phone shows the change, and it runs only when the person taps Confirmar
 //   (services/coach.ts confirm).
 // - A turn runs in a job (several calls of several seconds each); the phone polls services/coach.ts state.
 import { MCP_TOOLS, INSTRUCTIONS } from "./mcp";
+import { cardioLine } from "./cardio";
 
 const SYSTEM_OPTS = { ignorePermissions: true } as any;
 export const API_URL = "https://api.anthropic.com/v1/messages";
@@ -41,7 +42,7 @@ const SYSTEM_PROMPT = [
   "Responda sempre em português do Brasil, em mensagens curtas e diretas, como numa conversa de chat. Use listas só quando ajudarem.",
   `Além das ferramentas do aplicativo, você tem as do servidor "${EXERCISES}" (o Free Exercise DB: search_exercises, get_exercises,`,
   "find_substitutes). Comece por get_overview quando precisar do plano, do histórico ou do perfil.",
-  "Confirmação aqui no aplicativo: quando você chama upsert_workout, set_rotation, archive_workout, delete_session ou delete_measurement, a pessoa vê a alteração num",
+  "Confirmação aqui no aplicativo: quando você chama upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio ou delete_cardio, a pessoa vê a alteração num",
   "cartão com o seu `reason` e só ela grava, tocando Confirmar. Esse toque é o sim dela e substitui o sim na conversa: não peça",
   "um sim em texto antes. Diga em uma ou duas frases o que vai mudar e chame a ferramenta. Uma alteração por vez. Se ela recusar,",
   "não repita a mesma alteração sem ela pedir.",
@@ -243,6 +244,21 @@ export function changeSummary(owner: string, name: string, input: any, compare =
     const r = rows[0];
     const day = String(r.date || "").slice(0, 10).split("-").reverse().join("/");
     return { title: `Remover do histórico o treino ${r.workout_code || ""} de ${day}`, lines: [`${r.workout_title || "Treino"}. Não dá para desfazer.`] };
+  }
+  if (name === "log_cardio") {
+    const date = String(input.date || ddcore.utils.nowdate()).slice(0, 10).split("-").reverse().join("/");
+    const line = cardioLine({ activity: String(input.activity ?? ""), minutes: input.minutes, effort: input.effort });
+    return { title: compare ? `Registrar cardio de ${date}` : "Cardio registrado", lines: [line.charAt(0).toUpperCase() + line.slice(1)] };
+  }
+  if (name === "delete_cardio") {
+    const id = String(input.id ?? "");
+    const rows = compare && id ? ddcore.db.getAll("Cardio Session", {
+      fields: ["date", "activity", "minutes", "effort"], filters: [["user", "=", owner], ["id", "=", id]], limit: 1,
+    } as any) as any[] : [];
+    if (!rows.length) return { title: "Cardio removido", lines: [] };
+    const r = rows[0];
+    const line = cardioLine(r);
+    return { title: `Remover o cardio de ${String(r.date).slice(0, 10).split("-").reverse().join("/")}`, lines: [`${line.charAt(0).toUpperCase() + line.slice(1)}. Não dá para desfazer.`] };
   }
   if (name === "delete_measurement") {
     const date = String(input.date ?? "").slice(0, 10);

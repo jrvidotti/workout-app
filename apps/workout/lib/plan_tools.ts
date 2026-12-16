@@ -5,6 +5,8 @@ import { profileDTO } from "./profile";
 import { planSnapshot, workoutDTO, sessionDTO } from "./snapshot";
 import { nextWorkout } from "./rotation";
 import { mondayOf } from "./dates";
+import { cardioDTO, cardioLine, cardioList, insertCardio } from "./cardio";
+import { CARDIO_ACTIVITIES } from "../doctypes/cardio_session/cardio_session.controller";
 
 const SYSTEM = { ignorePermissions: true } as any;
 
@@ -122,20 +124,25 @@ export function getOverview(owner: string) {
     open_session: open.length ? sessionDTO(ddcore.getDoc("Workout Session", open[0].id, SYSTEM)) : null,
     recent_sessions: recent,
     measurements,
+    recent_cardio: cardioList(owner, undefined, undefined, 10),
     weekly_frequency: weeklyFrequency(owner, 4),
     profile: profileDTO(owner),
     muscle_balance: muscleBalance(plan.workouts),
   };
 }
 
-/** Finished sessions per week (Monday to Sunday) for the last `weeks` weeks, this week last. */
+/** Finished sessions and cardio per week (Monday to Sunday) for the last `weeks` weeks, this week last. */
 export function weeklyFrequency(owner: string, weeks: number) {
   const thisMonday = mondayOf(ddcore.utils.nowdate());
   const mondays = Array.from({ length: weeks }, (_, i) => ddcore.utils.addDays(thisMonday, -7 * (weeks - 1 - i)));
   const rows = ddcore.db.getAll("Workout Session", {
     fields: ["date"], filters: [["user", "=", owner], ["status", "=", "Done"], ["date", ">=", mondays[0]]],
   } as any) as any[];
-  return mondays.map((week) => ({ week, sessions: rows.filter((r) => mondayOf(String(r.date)) === week).length }));
+  const cardio = ddcore.db.getAll("Cardio Session", {
+    fields: ["date"], filters: [["user", "=", owner], ["date", ">=", mondays[0]]],
+  } as any) as any[];
+  const inWeek = (list: any[], week: string) => list.filter((r) => mondayOf(String(r.date).slice(0, 10)) === week).length;
+  return mondays.map((week) => ({ week, sessions: inWeek(rows, week), cardio: inWeek(cardio, week) }));
 }
 
 function summary(s: any) {
@@ -153,7 +160,7 @@ export function listSessions(owner: string, args: any) {
   const rows = ddcore.db.getAll("Workout Session", {
     fields: ["id"], filters: [["user", "=", owner], ["date", ">=", from], ["date", "<=", to]], orderBy: "started_at asc", limit: 200,
   } as any) as any[];
-  return { from, to, sessions: rows.map((r) => sessionDTO(ddcore.getDoc("Workout Session", r.id, SYSTEM))) };
+  return { from, to, sessions: rows.map((r) => sessionDTO(ddcore.getDoc("Workout Session", r.id, SYSTEM))), cardio: cardioList(owner, from, to).reverse() };
 }
 
 export function listMeasurements(owner: string, args: any) {
@@ -181,6 +188,31 @@ export function deleteMeasurement(owner: string, args: any) {
   record(owner, null, `Medidas de ${day} removidas`, reason,
     { date, weight_kg: m.weight_kg ?? null, waist_cm: m.waist_cm ?? null, note: m.note || null }, null);
   return { deleted: date };
+}
+
+export function logCardio(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const date = dateArg(args.date, "date", ddcore.utils.nowdate());
+  if (date > ddcore.utils.nowdate()) fail("date cannot be in the future.");
+  if (!CARDIO_ACTIVITIES.includes(args.activity)) fail(`activity must be one of: ${CARDIO_ACTIVITIES.join(", ")}.`);
+  const minutes = num(args.minutes, "minutes", 1, 600, true);
+  if (minutes === null) fail("minutes is required.");
+  const effort = num(args.effort, "effort", 1, 5, true);
+  const note = text(args.note, "note", 500, false);
+  const c = insertCardio(owner, { date, activity: args.activity, minutes, effort, note });
+  record(owner, null, `Cardio registrado: ${cardioLine(c)} (${date.split("-").reverse().join("/")})`, reason, null, c);
+  return { cardio: c };
+}
+
+export function deleteCardio(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const id = text(args.id, "id (from recent_cardio or list_sessions)", 40, true) as string;
+  const rows = ddcore.db.getAll("Cardio Session", { fields: ["id"], filters: [["user", "=", owner], ["id", "=", id]], limit: 1 } as any) as any[];
+  if (!rows.length) fail(`unknown cardio: ${id}.`);
+  const c = cardioDTO(ddcore.getDoc("Cardio Session", id, SYSTEM));
+  ddcore.deleteDoc("Cardio Session", id, SYSTEM);
+  record(owner, null, `Cardio removido: ${cardioLine(c)} (${c.date.split("-").reverse().join("/")})`, reason, c, null);
+  return { deleted: id };
 }
 
 export function listPlanChanges(owner: string, args: any) {
