@@ -45,7 +45,20 @@
 {/if}
 
 <div class="mx-auto max-w-md {outside || focused ? '' : 'pb-24'}">
-	{@render children()}
+	<!-- An error on a screen shows here with what went wrong, instead of a blank page. -->
+	<svelte:boundary onerror={(e) => console.error('workout: screen failed', e)}>
+		{@render children()}
+		{#snippet failed(error, reset)}
+			<main class="flex flex-col gap-3 px-4 pt-10">
+				<p class="label-caps text-muted">Treino</p>
+				<h1 class="text-xl font-bold">Esta tela não abriu</h1>
+				<p class="text-sm text-muted">O que foi marcado continua salvo neste celular.</p>
+				<p class="rounded-xl bg-ground p-3 font-mono text-xs break-words">{error instanceof Error ? `${error.name}: ${error.message}` : String(error)}</p>
+				<button class="h-12 rounded-xl bg-ink font-semibold text-white" onclick={reset}>Tentar de novo</button>
+				<a class="flex h-12 items-center justify-center rounded-xl border border-line" href={resolve('/')} onclick={reset}>Ir para o início</a>
+			</main>
+		{/snippet}
+	</svelte:boundary>
 </div>
 
 {#if !outside && !focused}
