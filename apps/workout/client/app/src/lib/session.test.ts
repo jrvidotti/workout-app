@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeAll, hasProgress, markSet, newLocalSession, plannedReps, toSaveArgs, unmarkSet } from './session.ts';
+import { completeAll, fromServer, hasProgress, markSet, newLocalSession, plannedReps, toSaveArgs, unmarkSet } from './session.ts';
 import type { Workout } from './types.ts';
 
 const item = (over: object) => ({
@@ -18,6 +18,28 @@ const B: Workout = {
 const NOW = Date.UTC(2026, 11, 16, 10, 0, 0);
 
 describe('session', () => {
+	// The screens hand over Svelte 5 $state proxies, which structuredClone refuses
+	// (Safari: "The object can not be cloned."). Starting a workout must still work.
+	const proxied = <T extends object>(o: T): T =>
+		new Proxy(o, { get: (t, k, r) => { const v = Reflect.get(t, k, r); return v && typeof v === 'object' ? proxied(v) : v; } });
+
+	it('newLocalSession accepts a workout whose items are reactive proxies, and copies them', () => {
+		const w = proxied(structuredClone(B));
+		const s = newLocalSession(w, NOW);
+		expect(s.items).toEqual(B.items);
+		expect(s.sets).toHaveLength(8);
+		expect(() => structuredClone(s)).not.toThrow();
+		w.items[0].name = 'mudou';
+		expect(s.items[0].name).toBe('Supino reto');
+	});
+
+	it('fromServer accepts reactive proxies too', () => {
+		const sess = { client_id: 'c', id: 'S1', workout: 'W-B', workout_code: 'B', workout_title: 'Superiores', started_at: '2026-12-16T10:00:00.000Z', sets: newLocalSession(B, NOW).sets };
+		const s = fromServer(proxied(sess) as never, proxied(structuredClone(B)).items);
+		expect(s.items).toEqual(B.items);
+		expect(() => structuredClone(s)).not.toThrow();
+	});
+
 	it('newLocalSession makes the same rows as the server: item_key and set_no per planned set, one for time', () => {
 		const s = newLocalSession(B, NOW);
 		expect(s.client_id).toMatch(/^[0-9a-f-]{36}$/);
