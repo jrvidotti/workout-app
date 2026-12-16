@@ -34,6 +34,10 @@ function uuid(): string {
 	});
 }
 
+/** A plain copy. structuredClone refuses the Svelte $state proxies the screens pass in (Safari: "The object
+ *  can not be cloned."); everything here is plain JSON, so a JSON round trip copies it safely. */
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
 function plannedRows(items: Item[]): SessionSet[] {
 	const rows: SessionSet[] = [];
 	for (const i of items) {
@@ -48,7 +52,7 @@ function plannedRows(items: Item[]): SessionSet[] {
 }
 
 export function newLocalSession(w: Workout, now: number): LocalSession {
-	const items = structuredClone(w.items);
+	const items = copy(w.items);
 	return {
 		client_id: uuid(), id: null, workout: w.id, workout_code: w.code, workout_title: w.title,
 		started_at: new Date(now).toISOString(), items, sets: plannedRows(items), rest: null
@@ -60,7 +64,7 @@ export function fromServer(s: Session, items: Item[]): LocalSession {
 	return {
 		client_id: s.client_id, id: s.id, workout: s.workout ?? '', workout_code: s.workout_code ?? '',
 		workout_title: s.workout_title ?? '', started_at: s.started_at ?? new Date().toISOString(),
-		items: structuredClone(items), sets: structuredClone(s.sets), rest: null
+		items: copy(items), sets: copy(s.sets), rest: null
 	};
 }
 
