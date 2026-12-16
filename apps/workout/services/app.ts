@@ -79,9 +79,9 @@ export const startSession = traineeMethod((args: any) => {
   let started = now;
   if (args.started_at) {
     started = parseInstant(args.started_at, "started_at");
-    if (started > now + 5 * 60 * 1000 || started < now - 24 * H) {
-      ddcore.throw(_("The start time must be within the last 24 hours"));
-    }
+    if (started < now - 24 * H) ddcore.throw(_("The start time must be within the last 24 hours"));
+    // A phone whose clock runs ahead started now: refusing it would lose the whole offline session.
+    if (started > now) started = now;
   }
   const sets: any[] = [];
   for (const i of w.items || []) {

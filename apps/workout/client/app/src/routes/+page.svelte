@@ -26,13 +26,10 @@
 	const weight = $derived((ov?.measurements ?? []).filter((m) => m.weight_kg !== null).map((m) => ({ date: m.date, value: m.weight_kg! })));
 	const waist = $derived((ov?.measurements ?? []).filter((m) => m.waist_cm !== null).map((m) => ({ date: m.date, value: m.waist_cm! })));
 
-	// The session in progress comes first: opening the app goes back to it once per visit.
-	let reopened = false;
+	// The session in progress comes first: opening the app goes back to it once per visit (the flag lives
+	// on `app`, so "Início" during the workout stays here).
 	$effect(() => {
-		if (app.session && !reopened) {
-			reopened = true;
-			void goto(resolve('/sessao'));
-		}
+		if (app.session && app.takeReopen()) void goto(resolve('/sessao'));
 	});
 
 	async function start(w: Workout) {

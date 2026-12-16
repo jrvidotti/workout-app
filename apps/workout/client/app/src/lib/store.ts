@@ -21,5 +21,6 @@ export const store = {
 		writeJSON(OVERVIEW, null);
 		writeJSON(SESSION, null);
 		writeJSON('workout.queue', null);
+		writeJSON('workout.dropped', null);
 	}
 };

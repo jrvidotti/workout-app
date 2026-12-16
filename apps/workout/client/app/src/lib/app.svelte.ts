@@ -11,19 +11,44 @@ class AppState {
 	overview = $state<Overview | null>(store.overview.load());
 	session = $state<LocalSession | null>(store.session.load());
 	pending = $state(0);
+	/** Changes the server refused, kept until the person has seen them. */
+	dropped = $state(0);
 	loading = $state(false);
 	offline = $state(false);
 	private started = false;
+	private reopened = false;
 
 	init(): void {
 		if (this.started || typeof window === 'undefined') return;
 		this.started = true;
-		queue.subscribe((n) => (this.pending = n));
+		queue.subscribe((n, d) => {
+			this.pending = n;
+			this.dropped = d;
+		});
 		window.addEventListener('online', () => void this.sync());
 		document.addEventListener('visibilitychange', () => {
 			if (document.visibilityState === 'visible') void this.sync();
 		});
-		void this.sync();
+		// Another tab of the app on this phone: take its session and queue, or the two overwrite each other.
+		window.addEventListener('storage', (e: Event) => {
+			const key = (e as StorageEvent).key;
+			if (key === null || key === 'workout.session') this.session = store.session.load();
+			if (key === null || key === 'workout.overview') this.overview = store.overview.load();
+			if (key === null || key === 'workout.queue' || key === 'workout.dropped') queue.reload();
+		});
+		void this.sync().catch((e) => console.warn('workout: sync failed', e));
+	}
+
+	/** True the first time it is asked in a visit while a session is open: opening the app goes back to the
+	 *  workout once, and "Início" during it then stays on the home screen. */
+	takeReopen(): boolean {
+		if (!this.session || this.reopened) return false;
+		this.reopened = true;
+		return true;
+	}
+
+	dismissDropped(): void {
+		queue.dismissDropped();
 	}
 
 	/** Sends what is pending, then reads the overview again. */
@@ -87,6 +112,7 @@ class AppState {
 	/** Starts a workout now; without signal it starts on the phone and reaches the server later. */
 	async start(w: Workout): Promise<void> {
 		const s = newLocalSession(w, Date.now());
+		this.reopened = true; // the start itself opens the session screen
 		const args = { workout: w.id, client_id: s.client_id, started_at: s.started_at };
 		this.setSession(s);
 		try {
@@ -176,6 +202,13 @@ class AppState {
 }
 
 export const app = new AppState();
+
+/** The sign-in page hands over to the app with a client-side navigation, so the root layout, mounted on
+ *  /entrar where it does not start the app, never mounts again: start it here, then go in. */
+export async function enterApp(go: () => Promise<void>): Promise<void> {
+	app.init();
+	await go();
+}
 
 /** The server's "another workout is under way" refusal. */
 export const isSessionOpen = (e: unknown) => e instanceof ServerError && e.code === 'session_open';

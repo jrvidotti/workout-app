@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { googleStartUrl, request } from '$lib/api';
+	import { enterApp } from '$lib/app.svelte';
 
 	// Only Google signs in, and only the addresses in DDCORE_APP_TRAINEE_EMAILS have an account (no
 	// self sign-up). A failed sign-in comes back here with ?sso_error=<code> (`ddcore docs auth`).
@@ -28,7 +29,7 @@
 		}
 		// Back from Google, or a tab reopened with a live session: go straight in.
 		request('overview').then(
-			() => goto(resolve('/')),
+			() => enterApp(() => goto(resolve('/'))),
 			() => {}
 		);
 	});

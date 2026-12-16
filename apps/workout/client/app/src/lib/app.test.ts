@@ -106,4 +106,63 @@ describe('a workout without signal', () => {
 		expect(app.session).toMatchObject({ id: 'S-9', client_id: 'other-phone', workout_code: 'A' });
 		expect(app.session?.items).toHaveLength(1);
 	});
+
+	it('opens the session screen by itself only once per visit', async () => {
+		vi.stubGlobal('fetch', server([], () => false));
+		let app = await freshApp();
+		expect(app.takeReopen()).toBe(false);
+		await app.start(A);
+		expect(app.takeReopen()).toBe(false); // starting already opened the session screen
+		app = await freshApp(); // the app is opened again later
+		expect(app.takeReopen()).toBe(true);
+		expect(app.takeReopen()).toBe(false); // "Início" during the workout stays on the home screen
+	});
+
+	it("follows a change another tab made to the session and the queue", async () => {
+		vi.stubGlobal('fetch', server([], () => false));
+		const win = new EventTarget();
+		vi.stubGlobal('window', win);
+		vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }));
+		const app = await freshApp();
+		app.init();
+		await app.start(A);
+		const other = await freshApp(); // the second tab, same localStorage
+		other.mark('agach', 1);
+		win.dispatchEvent(Object.assign(new Event('storage'), { key: 'workout.session' }));
+		win.dispatchEvent(Object.assign(new Event('storage'), { key: 'workout.queue' }));
+		expect(app.session?.sets[0].done).toBe(true);
+		app.mark('agach', 2); // this tab's save carries both sets
+		const stored = JSON.parse(localStorage.getItem('workout.queue')!) as { key: string; args: any }[];
+		const save = stored.find((o) => o.key.startsWith('save:'))!;
+		expect(save.args.sets.filter((r: any) => r.done)).toHaveLength(2);
+		expect(stored.some((o) => o.key.startsWith('start:'))).toBe(true);
+	});
+
+	it('counts the changes the server refused', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { type: 'ValidationError', message: 'não' } }), { status: 417 })));
+		vi.stubGlobal('window', new EventTarget());
+		vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }));
+		const app = await freshApp();
+		app.init();
+		const { queue } = await import('./queue.ts');
+		queue.enqueue({ method: 'saveSession', args: {}, key: 'save:x' });
+		await queue.flush();
+		expect(app.dropped).toBe(1);
+		app.dismissDropped();
+		expect(app.dropped).toBe(0);
+	});
+
+	it('starts the app when the sign-in page hands over, which reloads nothing', async () => {
+		vi.stubGlobal('fetch', server([], () => false));
+		vi.stubGlobal('window', new EventTarget());
+		vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }));
+		vi.resetModules();
+		const { app, enterApp } = await import('./app.svelte.ts');
+		const init = vi.spyOn(app, 'init');
+		const order: string[] = [];
+		init.mockImplementation(() => void order.push('init'));
+		await enterApp(async () => void order.push('go'));
+		expect(order).toEqual(['init', 'go']);
+	});
 });

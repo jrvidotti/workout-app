@@ -4,8 +4,9 @@
 // - An op with the same `key` as a pending one replaces it (the newest state of a session wins).
 // - No network or a server that is down: the op stays and the next flush tries again.
 // - Signed out (401/403): the op stays and flushing stops; the app goes to the sign-in page.
-// - The server refused (any other 4xx/5xx with a ddcore error): the op is dropped and kept in `dropped()`,
-//   because sending it again would be refused again.
+// - The server refused (any other 4xx/5xx with a ddcore error): the op is dropped, because sending it
+//   again would be refused again, and kept in `dropped()` (also in localStorage) until the person has
+//   seen it, so a refused change never disappears without a word.
 import { Offline, ServerError, SessionExpired, goToLogin, request } from './api.ts';
 import { readJSON, writeJSON } from './local.ts';
 
@@ -16,19 +17,26 @@ export interface Op {
 }
 
 const STORAGE_KEY = 'workout.queue';
+const DROPPED_KEY = 'workout.dropped';
+
+export interface Dropped {
+	op: Op;
+	error: string;
+}
 
 function create() {
 	let ops: Op[] = readJSON<Op[]>(STORAGE_KEY, []).filter(
 		(o) => o && typeof o.method === 'string' && typeof o.key === 'string'
 	);
-	const droppedOps: { op: Op; error: string }[] = [];
-	const listeners = new Set<(n: number) => void>();
+	let droppedOps: Dropped[] = readJSON<Dropped[]>(DROPPED_KEY, []).filter((d) => d && d.op && typeof d.error === 'string');
+	const listeners = new Set<(pending: number, dropped: number) => void>();
 	let running: Promise<void> | null = null;
 	let again = false;
 
 	function persist() {
 		writeJSON(STORAGE_KEY, ops.length ? ops : null);
-		for (const fn of listeners) fn(ops.length);
+		writeJSON(DROPPED_KEY, droppedOps.length ? droppedOps : null);
+		for (const fn of listeners) fn(ops.length, droppedOps.length);
 	}
 
 	async function run(): Promise<void> {
@@ -83,17 +91,29 @@ function create() {
 		pending(): Op[] {
 			return ops.slice();
 		},
-		dropped() {
+		dropped(): Dropped[] {
 			return droppedOps.slice();
 		},
-		/** Called with the pending count after every change. */
-		subscribe(fn: (n: number) => void): () => void {
+		/** The person has seen the refused changes. */
+		dismissDropped(): void {
+			droppedOps = [];
+			persist();
+		},
+		/** Called with the pending and refused counts after every change. */
+		subscribe(fn: (pending: number, dropped: number) => void): () => void {
 			listeners.add(fn);
-			fn(ops.length);
+			fn(ops.length, droppedOps.length);
 			return () => listeners.delete(fn);
+		},
+		/** Another tab changed the queue: take its copy, so neither tab overwrites the other's ops. */
+		reload(): void {
+			ops = readJSON<Op[]>(STORAGE_KEY, []).filter((o) => o && typeof o.method === 'string' && typeof o.key === 'string');
+			droppedOps = readJSON<Dropped[]>(DROPPED_KEY, []).filter((d) => d && d.op && typeof d.error === 'string');
+			for (const fn of listeners) fn(ops.length, droppedOps.length);
 		},
 		clear(): void {
 			ops = [];
+			droppedOps = [];
 			persist();
 		}
 	};

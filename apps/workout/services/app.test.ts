@@ -58,6 +58,14 @@ describe("startSession", () => {
     });
   });
 
+  it("takes a start from a phone whose clock runs ahead as starting now", () => {
+    const { a } = setup();
+    as("s@x.com", () => {
+      const s = call(startSession, { workout: a.id, client_id: "ahead", started_at: iso(-20 * 60 * 1000) });
+      expect(Math.abs(Date.parse(s.started_at) - Date.now()) < 5000).toBe(true);
+    });
+  });
+
   it("dates the session in the site's time zone", () => {
     const { a } = setup();
     const s = as("s@x.com", () => call(startSession, { workout: a.id, client_id: "tz" }));

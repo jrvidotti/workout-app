@@ -25,6 +25,16 @@
 	});
 </script>
 
+{#if !outside && app.dropped > 0}
+	<div class="flex items-center justify-between gap-3 bg-warn-tint px-4 py-2 text-xs text-warn" role="alert">
+		<span>
+			{app.dropped === 1 ? '1 alteração não foi aceita pelo servidor.' : `${app.dropped} alterações não foram aceitas pelo servidor.`}
+			Confira o treino no Histórico.
+		</span>
+		<button type="button" class="shrink-0 font-semibold underline" onclick={() => app.dismissDropped()}>Ok</button>
+	</div>
+{/if}
+
 {#if !outside && app.pending > 0}
 	<p class="bg-warn-tint px-4 py-1.5 text-center text-xs text-warn" role="status">
 		{app.pending === 1 ? '1 alteração para enviar' : `${app.pending} alterações para enviar`}{app.offline ? ' · sem conexão' : ''}

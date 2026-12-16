@@ -83,6 +83,23 @@ describe('queue', () => {
 		expect(queue.dropped()).toHaveLength(1);
 	});
 
+	it('a refused op is kept on the phone until the person has seen it', async () => {
+		const first = await freshQueue();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.stubGlobal('fetch', vi.fn(async () => refused(400)));
+		first.queue.enqueue({ method: 'startSession', args: {}, key: 'start:C1' });
+		await first.queue.flush();
+		const counts: number[] = [];
+		const second = await freshQueue();
+		second.queue.subscribe((_n, dropped) => counts.push(dropped));
+		expect(second.queue.dropped()).toHaveLength(1);
+		expect(second.queue.dropped()[0].error).toBe('não');
+		second.queue.dismissDropped();
+		expect(second.queue.dropped()).toHaveLength(0);
+		expect(counts).toEqual([1, 0]);
+		expect((await freshQueue()).queue.dropped()).toHaveLength(0);
+	});
+
 	it('a reloaded module reads the queue from localStorage', async () => {
 		const first = await freshQueue();
 		first.queue.enqueue({ method: 'saveSession', args: { a: 1 }, key: 'save:S1' });
