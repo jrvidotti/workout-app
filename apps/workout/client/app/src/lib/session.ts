@@ -75,9 +75,10 @@ function done(s: LocalSession, r: SessionSet, now: number, patch?: SetPatch): Se
 		? r
 		: {
 				...r,
-				reps_done: r.kind === 'time' ? null : plannedReps(r.planned_reps),
-				load_kg_done: r.kind === 'time' ? null : r.planned_load_kg,
-				minutes_done: r.kind === 'time' ? (itemOf(s, r.item_key)?.minutes ?? null) : null,
+				// What was typed on the row first, else the plan.
+				reps_done: r.kind === 'time' ? null : (r.reps_done ?? plannedReps(r.planned_reps)),
+				load_kg_done: r.kind === 'time' ? null : (r.load_kg_done ?? r.planned_load_kg),
+				minutes_done: r.kind === 'time' ? (r.minutes_done ?? itemOf(s, r.item_key)?.minutes ?? null) : null,
 				done: true,
 				done_at: new Date(now).toISOString()
 			};
@@ -106,6 +107,28 @@ export function unmarkSet(s: LocalSession, item_key: string, set_no: number): Lo
 /** "Concluir tudo": every pending set as planned; sets already marked keep what was recorded. */
 export function completeAll(s: LocalSession, now = Date.now()): LocalSession {
 	return { ...s, rest: null, sets: s.sets.map((r) => (r.done ? r : done(s, r, now))) };
+}
+
+/** A value typed on a set's row, done or not. A load typed on one set also goes to the sets of that exercise
+ *  whose load is still blank, so the person types it once and changes only the sets that differ. */
+export function editSet(s: LocalSession, item_key: string, set_no: number, patch: SetPatch): LocalSession {
+	const fill = patch.load_kg_done ?? null;
+	return {
+		...s,
+		sets: s.sets.map((r) => {
+			if (r.item_key !== item_key) return r;
+			if (r.set_no === set_no) return { ...r, ...patch };
+			return fill !== null && r.load_kg_done === null && r.kind !== 'time' ? { ...r, load_kg_done: fill } : r;
+		})
+	};
+}
+
+/** Takes the check off one set and keeps what was typed on its row. */
+export function uncheckSet(s: LocalSession, item_key: string, set_no: number): LocalSession {
+	return {
+		...s,
+		sets: s.sets.map((r) => (r.item_key === item_key && r.set_no === set_no ? { ...r, done: false, done_at: null } : r))
+	};
 }
 
 /** "Concluir" on one exercise of the list: its pending sets as planned; sets already marked keep what was recorded. */

@@ -5,9 +5,9 @@
 	import { ArrowLeft, ChevronLeft, ChevronRight, Dumbbell, List, Timer } from '@lucide/svelte';
 	import { app } from '$lib/app.svelte';
 	import SessionRest from '$lib/components/SessionRest.svelte';
-	import SetRow from '$lib/components/SetRow.svelte';
+	import SetLines from '$lib/components/SetLines.svelte';
 	import { exerciseNav, planLine } from '$lib/format';
-	import { markSet, unmarkSet } from '$lib/session';
+	import { editSet, uncheckSet } from '$lib/session';
 	import { elapsed, formatClock } from '$lib/timer';
 	import { keepAwake } from '$lib/wake';
 
@@ -63,12 +63,12 @@
 		<p class="font-medium">{planLine(item)}</p>
 		{#if s && rows.length}
 			<section>
-				<p class="mb-2 text-xs text-muted">Toque numa série para marcar. Toque de novo numa feita para ajustar repetições e carga.</p>
-				<SetRow
+				<SetLines
 					sets={rows}
-					onMark={(n) => app.mark(item.item_key, n)}
-					onEdit={(n, p) => app.session && app.update(markSet(app.session, item.item_key, n, p))}
-					onUnmark={(n) => app.session && app.update(unmarkSet(app.session, item.item_key, n))}
+					minutes={item.minutes}
+					onEdit={(n, p) => app.session && app.update(editSet(app.session, item.item_key, n, p))}
+					onCheck={(n) => app.mark(item.item_key, n)}
+					onUncheck={(n) => app.session && app.update(uncheckSet(app.session, item.item_key, n))}
 				/>
 			</section>
 		{/if}

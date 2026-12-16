@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeAll, completeItem, fromServer, hasProgress, itemProgress, markSet, newLocalSession, plannedReps, toSaveArgs, uncompleteItem, unmarkSet } from './session.ts';
+import { completeAll, completeItem, editSet, fromServer, hasProgress, itemProgress, markSet, uncheckSet, newLocalSession, plannedReps, toSaveArgs, uncompleteItem, unmarkSet } from './session.ts';
 import type { Workout } from './types.ts';
 
 const item = (over: object) => ({
@@ -18,6 +18,39 @@ const B: Workout = {
 const NOW = Date.UTC(2026, 11, 16, 10, 0, 0);
 
 describe('session', () => {
+	it('editSet changes reps of a pending set without marking it done', () => {
+		const s = editSet(newLocalSession(B, NOW), 'sup', 2, { reps_done: 10 });
+		expect(s.sets[1]).toMatchObject({ reps_done: 10, done: false, done_at: null });
+	});
+
+	it('editSet: a load typed on one set fills the blank loads of the others, and a later set can still differ', () => {
+		let s = editSet(newLocalSession(B, NOW), 'rem', 1, { load_kg_done: 20 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 20, 20]);
+		s = editSet(s, 'rem', 2, { load_kg_done: 22.5 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 22.5, 20]);
+		s = editSet(s, 'rem', 1, { load_kg_done: 25 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([25, 22.5, 20]);
+		expect(s.sets.filter((r) => r.item_key === 'sup').every((r) => r.load_kg_done === null)).toBe(true);
+	});
+
+	it('editSet: clearing a load clears only that set', () => {
+		let s = editSet(newLocalSession(B, NOW), 'rem', 1, { load_kg_done: 20 });
+		s = editSet(s, 'rem', 3, { load_kg_done: null });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 20, null]);
+	});
+
+	it('markSet keeps the reps and load typed on the row before checking it', () => {
+		let s = editSet(newLocalSession(B, NOW), 'sup', 1, { reps_done: 6, load_kg_done: 37.5 });
+		s = markSet(s, 'sup', 1, undefined, NOW);
+		expect(s.sets[0]).toMatchObject({ reps_done: 6, load_kg_done: 37.5, done: true });
+		expect(markSet(newLocalSession(B, NOW), 'sup', 1, undefined, NOW).sets[0]).toMatchObject({ reps_done: 8, load_kg_done: 40 });
+	});
+
+	it('uncheckSet takes the check off and keeps what was typed', () => {
+		const s = uncheckSet(markSet(editSet(newLocalSession(B, NOW), 'sup', 1, { reps_done: 6 }), 'sup', 1, undefined, NOW), 'sup', 1);
+		expect(s.sets[0]).toMatchObject({ reps_done: 6, load_kg_done: 40, done: false, done_at: null });
+	});
+
 	it('completeItem marks every pending set of one exercise as planned and keeps what was already recorded', () => {
 		let s = markSet(newLocalSession(B, NOW), 'sup', 2, { reps_done: 6, load_kg_done: 42.5 }, NOW);
 		s = completeItem(s, 'sup', NOW + 1000);
