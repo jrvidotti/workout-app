@@ -41,7 +41,7 @@ sw.addEventListener('fetch', (event) => {
 	// is always checked with the server (no-cache): a page the browser kept from an older version points to
 	// files that are gone, and the server answers those with the page itself, which leaves a blank screen.
 	event.respondWith(
-		fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' }).catch(
+		fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).catch(
 			async () => (await caches.match(SHELL)) ?? Response.error()
 		)
 	);
