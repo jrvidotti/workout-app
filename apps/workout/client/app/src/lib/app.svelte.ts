@@ -5,6 +5,7 @@ import { Offline, ServerError, call, logout } from './api.ts';
 import { queue } from './queue.ts';
 import { fromServer, markSet, newLocalSession, ref, toSaveArgs, type LocalSession } from './session.ts';
 import { store } from './store.ts';
+import { SYNC_GRACE_MS, showPendingNotice } from './sync.ts';
 import type { Overview, Workout } from './types.ts';
 
 class AppState {
@@ -15,6 +16,12 @@ class AppState {
 	dropped = $state(0);
 	loading = $state(false);
 	offline = $state(false);
+	/** When the queue last went from empty to not empty, and a clock that ticks once the grace period ends. */
+	private pendingSince = $state<number | null>(null);
+	private clock = $state(Date.now());
+	private graceTimer: ReturnType<typeof setTimeout> | null = null;
+	/** Changes still unsent after a few seconds: only then is there something worth telling the person. */
+	showPending = $derived(showPendingNotice(this.pending, this.pendingSince, this.clock));
 	private started = false;
 	private reopened = false;
 
@@ -24,6 +31,7 @@ class AppState {
 		queue.subscribe((n, d) => {
 			this.pending = n;
 			this.dropped = d;
+			this.trackPending(n);
 		});
 		window.addEventListener('online', () => void this.sync());
 		document.addEventListener('visibilitychange', () => {
@@ -45,6 +53,22 @@ class AppState {
 		if (!this.session || this.reopened) return false;
 		this.reopened = true;
 		return true;
+	}
+
+	private trackPending(n: number): void {
+		if (n === 0) {
+			this.pendingSince = null;
+			if (this.graceTimer) clearTimeout(this.graceTimer);
+			this.graceTimer = null;
+			return;
+		}
+		if (this.pendingSince !== null) return;
+		this.pendingSince = Date.now();
+		this.clock = this.pendingSince;
+		this.graceTimer = setTimeout(() => {
+			this.graceTimer = null;
+			this.clock = Date.now();
+		}, SYNC_GRACE_MS);
 	}
 
 	dismissDropped(): void {

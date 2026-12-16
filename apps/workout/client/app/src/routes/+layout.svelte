@@ -35,8 +35,11 @@
 	</div>
 {/if}
 
-{#if !outside && app.pending > 0}
-	<p class="bg-warn-tint px-4 py-1.5 text-center text-xs text-warn" role="status">
+{#if !outside && app.showPending}
+	<p
+		class="fixed inset-x-0 top-0 z-20 bg-warn-tint px-4 pt-[calc(env(safe-area-inset-top)+0.375rem)] pb-1.5 text-center text-xs text-warn shadow-sm"
+		role="status"
+	>
 		{app.pending === 1 ? '1 alteração para enviar' : `${app.pending} alterações para enviar`}{app.offline ? ' · sem conexão' : ''}
 	</p>
 {/if}
