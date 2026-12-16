@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Check } from '@lucide/svelte';
-	import { kg, num } from '$lib/format';
+	import { num, plannedSet } from '$lib/format';
 	import type { SetPatch } from '$lib/session';
 	import type { SessionSet } from '$lib/types';
 
@@ -79,7 +79,7 @@
 				<input
 					class="num mt-1 h-11 w-24 rounded-lg border border-line bg-surface px-2 text-base text-ink"
 					inputmode="decimal"
-					placeholder={current.planned_load_kg === null ? 'corporal' : num(current.planned_load_kg)}
+					placeholder={current.planned_load_kg === null ? 'kg' : num(current.planned_load_kg)}
 					value={num(current.load_kg_done)}
 					onchange={(e) => onEdit(current.set_no, { load_kg_done: read(e) })}
 				/>
@@ -93,7 +93,7 @@
 			}}>Desmarcar</button
 		>
 		<p class="w-full text-xs text-muted">
-			Série {current.set_no}{current.kind !== 'time' ? `: planejado ${current.planned_reps ?? '?'} × ${kg(current.planned_load_kg)}` : ''}
+			Série {current.set_no}{current.kind !== 'time' ? `: ${plannedSet(current)}` : ''}
 		</p>
 	</div>
 {/if}
