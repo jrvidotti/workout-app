@@ -75,6 +75,36 @@ describe('session', () => {
 		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 20, 30]);
 	});
 
+	it('editSet: a load that came from last time stays when an earlier set changes', () => {
+		const last = { 'name:remada': [30, 32.5, 35] };
+		let s = editSet(newLocalSession(B, NOW, last), 'rem', 1, { load_kg_done: 25 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([25, 32.5, 35]);
+		// Once typed on, a set is this session's own and later changes reach it again.
+		s = editSet(s, 'rem', 2, { load_kg_done: 27.5 });
+		s = editSet(s, 'rem', 1, { load_kg_done: 20 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 20, 35]);
+	});
+
+	it('editSet: only the sets that came without a load take a new one', () => {
+		// Last time had 2 sets of supino; with nothing for set 3+ they take set 2's load, as inherited.
+		const s = editSet(newLocalSession(B, NOW, { Barbell_Bench_Press: [40] }), 'sup', 1, { load_kg_done: 45 });
+		expect(s.sets.filter((r) => r.item_key === 'sup').map((r) => r.load_kg_done)).toEqual([45, 40, 40, 40]);
+		const blank = editSet(newLocalSession(B, NOW), 'sup', 2, { load_kg_done: 45 });
+		expect(blank.sets.filter((r) => r.item_key === 'sup').map((r) => r.load_kg_done)).toEqual([45, 45, 45, 45]);
+	});
+
+	it('editSet: a set cleared after unmarking takes the new load again', () => {
+		let s = newLocalSession(B, NOW, { 'name:remada': [30] });
+		s = unmarkSet(markSet(s, 'rem', 3, undefined, NOW), 'rem', 3);
+		s = editSet(s, 'rem', 1, { load_kg_done: 25 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([25, 30, 25]);
+	});
+
+	it('the mark of a load from last time stays on the phone', () => {
+		const s = newLocalSession(B, NOW, { 'name:remada': [30] });
+		expect(JSON.stringify(toSaveArgs(s))).not.toContain('load_from_last');
+	});
+
 	it('editSet: clearing a load clears only that set', () => {
 		let s = editSet(newLocalSession(B, NOW), 'rem', 1, { load_kg_done: 20 });
 		s = editSet(s, 'rem', 3, { load_kg_done: null });

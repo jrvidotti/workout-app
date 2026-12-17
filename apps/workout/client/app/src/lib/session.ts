@@ -67,7 +67,10 @@ function plannedRows(items: Item[], last: LastLoads): SessionSet[] {
 		else {
 			const loads = last[exerciseKey(i)];
 			for (let n = 1; n <= (i.sets ?? 0); n++)
-				rows.push({ ...base, set_no: n, planned_reps: i.reps, planned_load_kg: i.load_kg, load_kg_done: lastLoad(loads, n) });
+				{
+				const load = lastLoad(loads, n);
+				rows.push({ ...base, set_no: n, planned_reps: i.reps, planned_load_kg: i.load_kg, load_kg_done: load, load_from_last: load !== null });
+			}
 		}
 	}
 	return rows;
@@ -133,16 +136,19 @@ export function completeAll(s: LocalSession, now = Date.now()): LocalSession {
 }
 
 /** A value typed on a set's row, done or not. A load typed on one set also goes to every later set of that
- *  exercise not done yet, and to earlier sets whose load is still blank; sets already done keep theirs. */
+ *  exercise not done yet, and to earlier sets whose load is still blank; sets already done keep theirs, and so
+ *  do sets whose load came filled in from last time and nobody has typed on. */
 export function editSet(s: LocalSession, item_key: string, set_no: number, patch: SetPatch): LocalSession {
 	const fill = patch.load_kg_done ?? null;
+	const typed = 'load_kg_done' in patch ? { load_from_last: false } : {};
 	return {
 		...s,
 		sets: s.sets.map((r) => {
 			if (r.item_key !== item_key) return r;
-			if (r.set_no === set_no) return { ...r, ...patch };
+			if (r.set_no === set_no) return { ...r, ...patch, ...typed };
 			if (fill === null || r.kind === 'time' || r.done) return r;
-			return r.set_no > set_no || r.load_kg_done === null ? { ...r, load_kg_done: fill } : r;
+			if (r.load_from_last && r.load_kg_done !== null) return r;
+			return r.set_no > set_no || r.load_kg_done === null ? { ...r, load_kg_done: fill, load_from_last: false } : r;
 		})
 	};
 }

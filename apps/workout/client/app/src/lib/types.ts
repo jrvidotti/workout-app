@@ -43,6 +43,8 @@ export interface SessionSet {
 	minutes_done: number | null;
 	done: boolean;
 	done_at: string | null;
+	/** Phone only: the load came filled in from last time and nobody typed on it in this session. */
+	load_from_last?: boolean;
 }
 
 export type SessionStatus = 'In Progress' | 'Done' | 'Abandoned';
