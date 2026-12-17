@@ -1,5 +1,6 @@
 Abandoned,Abandonado,# workout.doctypes.workout_session.workout_session.doctype
 Active,Ativo,# workout.doctypes.workout.workout.doctype
+Active Workouts,Treinos ativos,# workout workspace
 Activity,Atividade
 advanced,Avançado
 After,Depois,# workout.doctypes.plan_change.plan_change.doctype
@@ -10,12 +11,15 @@ beginner,Iniciante
 bike,bicicleta
 Birth Date,Data de nascimento
 Body Measurement,Medida corporal,# apps/workout/doctypes/body_measurement/body_measurement.controller.ts:9
+Body Measurements,Medidas corporais,# workout workspace
 Cardio Session,Cardio
+Cardio Sessions,Cardios,# workout workspace
 Choose the activity,Escolha a atividade
 Claude,Claude,# workout.doctypes.plan_change.plan_change.doctype
 Client ID,ID do aparelho,# workout.doctypes.workout_session.workout_session.doctype
 client_id is required,client_id é obrigatório,# apps/workout/services/app.ts:57
 Coach Chat,Conversa com o assistente
+Coach Chats,Conversas com o assistente,# workout workspace
 Code,Código,# workout.doctypes.workout.workout.doctype
 Daily Routine,Rotina diária
 Date,Data,# workout.doctypes.body_measurement.body_measurement.doctype
@@ -53,6 +57,7 @@ Load (kg),Carga (kg),# workout.doctypes.workout_item.workout_item.doctype
 Load Done (kg),Carga feita (kg),# workout.doctypes.session_set.session_set.doctype
 male,Masculino
 MCP Token,Token MCP,# workout.doctypes.mcp_token.mcp_token.doctype
+MCP Tokens,Tokens MCP,# workout workspace
 Messages,Mensagens
 Minutes,Minutos,# workout.doctypes.workout_item.workout_item.doctype
 Minutes Done,Minutos feitos,# workout.doctypes.session_set.session_set.doctype
@@ -63,9 +68,12 @@ Notes,Observações,# workout.doctypes.workout.workout.doctype
 on_feet,Em pé
 other,outro
 Output Tokens,Tokens de saída
+Overview,Visão geral,# workout workspace
 Pending Change,Alteração pendente
 physical,Trabalho físico
+Plan,Plano,# workout workspace
 Plan Change,Mudança no plano,# workout.doctypes.plan_change.plan_change.doctype
+Plan Changes,Mudanças no plano,# workout workspace
 Planned Load (kg),Carga planejada (kg),# workout.doctypes.session_set.session_set.doctype
 Planned Reps,Repetições planejadas,# workout.doctypes.session_set.session_set.doctype
 Primary Muscles,Músculos principais
@@ -84,8 +92,11 @@ sedentary,Sedentário
 Seen,Visto,# workout.doctypes.plan_change.plan_change.doctype
 Sequence,Ordem,# workout.doctypes.workout.workout.doctype
 Session Set,Série da sessão,# workout.doctypes.session_set.session_set.doctype
+Sessions Done,Treinos feitos,# workout workspace
+Sessions In Progress,Treinos em andamento,# workout workspace
 Set,Série,# workout.doctypes.session_set.session_set.doctype
 Sets,Séries,# workout.doctypes.workout_item.workout_item.doctype
+Setup,Configuração,# workout workspace
 Sex,Sexo
 Source,Origem,# workout.doctypes.plan_change.plan_change.doctype
 Started At,Começou em,# workout.doctypes.workout_session.workout_session.doctype
@@ -113,6 +124,8 @@ Token,Token,# apps/workout/services/tokens.ts:25
 Token Hash,Hash do token,# workout.doctypes.mcp_token.mcp_token.doctype
 Trainee,Aluno,# workout role
 Trainee Profile,Perfil
+Trainee Profiles,Perfis,# workout workspace
+Training,Treinos realizados,# workout workspace
 Training days must be from 1 to 7,Os dias de treino devem ser de 1 a 7
 Training Days per Week,Dias de treino por semana
 Turn Started,Início da resposta
@@ -130,7 +143,9 @@ Workout,Treino,# apps/workout/doctypes/workout/workout.controller.ts:13
 Workout Code,Código do treino,# workout.doctypes.workout_session.workout_session.doctype
 Workout Item,Exercício do treino,# workout.doctypes.workout_item.workout_item.doctype
 Workout Session,Sessão de treino,# workout.doctypes.workout_session.workout_session.doctype
+Workout Sessions,Sessões de treino,# workout workspace
 Workout Title,Título do treino,# workout.doctypes.workout_session.workout_session.doctype
+Workouts,Treinos,# workout workspace
 Write a message,Escreva uma mensagem
 You can only write your own records,Você só pode gravar os seus próprios registros,# apps/workout/lib/owned.ts:11
 {0} is required,{0} é obrigatório,# apps/workout/lib/owned.ts:18
