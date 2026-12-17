@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ChevronRight, HeartPulse, MessageCircle, Play, Plus, Repeat } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import { HeartPulse, MessageCircle, Play, Plus, Repeat } from '@lucide/svelte';
 	import { app, isSessionOpen } from '$lib/app.svelte';
 	import { errorText } from '$lib/api';
 	import ChangeNotice from '$lib/components/ChangeNotice.svelte';
 	import LineChart from '$lib/components/LineChart.svelte';
+	import SessionCard from '$lib/components/SessionCard.svelte';
+	import { restEndAlarm } from '$lib/alarm';
 	import { activityLabel } from '$lib/cardio';
 	import { dayMark, localToday, planLine, weekOf } from '$lib/format';
 	import type { Workout } from '$lib/types';
@@ -15,6 +18,23 @@
 	let choosing = $state(false);
 	let erro = $state('');
 	let busy = $state(false);
+	let now = $state(Date.now());
+
+	// The clocks of the session in progress tick here too; a rest that ends on Início rings and goes
+	// away, as it does on the workout's screen.
+	onMount(() => {
+		const tick = setInterval(() => (now = Date.now()), 250);
+		return () => clearInterval(tick);
+	});
+	let rang = 0;
+	$effect(() => {
+		const endsAt = app.session?.rest?.endsAt;
+		if (endsAt && now >= endsAt && rang !== endsAt) {
+			rang = endsAt;
+			restEndAlarm();
+			setTimeout(() => app.session?.rest?.endsAt === endsAt && app.setRest(null), 1500);
+		}
+	});
 
 	const today = localToday();
 	const week = $derived(
@@ -61,13 +81,14 @@
 		<ChangeNotice changes={ov.changes} onSeen={(ids) => app.markChangesSeen(ids)} />
 
 		{#if app.session}
-			<a href={resolve('/sessao')} class="flex items-center justify-between rounded-2xl bg-ink p-4 text-white">
-				<span>
-					<span class="label-caps text-white/70">Em andamento</span>
-					<span class="block text-lg font-semibold">Treino {app.session.workout_code} · {app.session.workout_title}</span>
-				</span>
-				<ChevronRight />
-			</a>
+			<SessionCard
+				href={resolve('/sessao')}
+				code={app.session.workout_code}
+				title={app.session.workout_title}
+				startedAt={Date.parse(app.session.started_at)}
+				restEndsAt={app.session.rest?.endsAt ?? null}
+				{now}
+			/>
 		{:else if !next}
 			<section class="rounded-2xl bg-surface p-5">
 				<p class="font-medium">Seu plano ainda não tem treinos. Peça ao assistente para montar.</p>
