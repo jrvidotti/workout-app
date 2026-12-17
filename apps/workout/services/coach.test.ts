@@ -62,6 +62,7 @@ describe("coach chat", () => {
     expect(req.body.mcp_servers[0].name).toBe("exercicios");
     expect(req.body.tools.some((t: any) => t.type === "mcp_toolset")).toBe(true);
     expect(req.body.tools.some((t: any) => t.name === "upsert_workout")).toBe(true);
+    expect(req.body.tools.some((t: any) => t.name === "search_exercises")).toBe(false);
     expect(req.body.messages).toEqual([{ role: "user", content: [{ type: "text", text: "oi" }] }]);
     const doc = as("c@x.com", () => chatDoc("c@x.com"));
     expect(doc.input_tokens).toBe(10);

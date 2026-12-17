@@ -3,6 +3,7 @@
 // the body, the answer as the body, no SSE and no session. services/mcp.ts checks the token and runs
 // everything as the token's owner. The protocol part follows treino-tech's apps/training/lib/mcp.ts.
 import { MUSCLES } from "./muscles";
+import { EXERCISE_DB_TOOLS } from "./exercise_db";
 import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout, deleteSession, deleteMeasurement, logCardio, deleteCardio } from "./plan_tools";
 
 export const SERVER_NAME = "workout";
@@ -14,8 +15,9 @@ export const mcpLimits = { perMinute: 300 };
 
 export const INSTRUCTIONS = [
   "This is one person's gym training plan, their sessions (with difficulty 1-5 and notes) and body measurements (weight, waist).",
-  "Start with get_overview. To build or change workouts, pick exercises with the Free Exercise DB MCP (search_exercises, get_exercises,",
-  "find_substitutes) and copy its exact `id` into exercise_id and its imageUrls into images. Write name and tips in Brazilian Portuguese.",
+  "Start with get_overview. To build or change workouts, pick exercises with this server's own search_exercises, get_exercises,",
+  "list_filters and find_substitutes, which come from the Free Exercise DB (no other connector is needed), and copy the exact `id`",
+  "into exercise_id and the imageUrls into images. Write name and tips in Brazilian Portuguese.",
   "Before any write (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio), show the person what will change and write only after they say yes",
   "in the conversation. Every write needs `reason`, in Portuguese: the app shows it to the person with the change.",
   "upsert_workout replaces the whole list of items of that workout code; send every exercise that stays.",
@@ -48,7 +50,7 @@ const itemSchema = object({
   notes: str("notes in Portuguese"),
 }, ["name"]);
 
-type McpTool = { name: string; title: string; description: string; inputSchema: any; write?: boolean; handler: (owner: string, args: any) => any };
+type McpTool = { name: string; title: string; description: string; inputSchema: any; write?: boolean; proxy?: boolean; handler: (owner: string, args: any) => any };
 
 export const MCP_TOOLS: McpTool[] = [
   {
@@ -125,6 +127,7 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: object({ id: str("cardio id"), reason: reasonProp }, ["id", "reason"]),
     handler: deleteCardio,
   },
+  ...EXERCISE_DB_TOOLS,
 ];
 
 // ---------------------------------------------------------------- JSON-RPC
@@ -173,7 +176,7 @@ function dispatch(msg: any, owner: string): any {
       return result(id, {
         tools: MCP_TOOLS.map((t) => ({
           name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema,
-          annotations: { title: t.title, readOnlyHint: !t.write, destructiveHint: false, idempotentHint: !t.write, openWorldHint: false },
+          annotations: { title: t.title, readOnlyHint: !t.write, destructiveHint: false, idempotentHint: !t.write, openWorldHint: !!t.proxy },
         })),
       });
     case "tools/call": {

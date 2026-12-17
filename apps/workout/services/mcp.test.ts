@@ -2,6 +2,7 @@ import "@ddcore/sdk/test";
 import { serve } from "./mcp";
 import { create, revoke } from "./tokens";
 import { PROTOCOL_VERSIONS, mcpLimits } from "../lib/mcp";
+import { exerciseDbTransport, readAnswer } from "../lib/exercise_db";
 import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
 
 // Claude's connector calls the endpoint as Guest, with the person's token in the path.
@@ -39,13 +40,14 @@ describe("workout MCP server", () => {
     expect(() => post({ jsonrpc: "2.0", id: 1, method: "ping" }, t.token)).toThrow();
   });
 
-  it("negotiates the protocol, gives instructions and lists the eight tools", () => {
+  it("negotiates the protocol, gives instructions and lists its tools and the exercise ones", () => {
     const init = rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }).result;
     expect(init.protocolVersion).toBe("2025-06-18");
     expect(init.instructions).toContain("Free Exercise DB");
     expect(rpc("initialize", { protocolVersion: "1999-01-01" }).result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
     const names = rpc("tools/list").result.tools.map((t: any) => t.name).sort();
-    expect(names).toEqual(["archive_workout", "delete_cardio", "delete_measurement", "delete_session", "get_overview", "list_measurements", "list_plan_changes", "list_sessions", "log_cardio", "set_rotation", "upsert_workout"]);
+    expect(names).toEqual(["archive_workout", "delete_cardio", "delete_measurement", "delete_session", "find_substitutes", "get_exercises", "get_overview", "list_filters", "list_measurements", "list_plan_changes", "list_sessions", "log_cardio", "search_exercises", "set_rotation", "upsert_workout"]);
+    expect(init.instructions).toContain("no other connector is needed");
   });
 
   it("refuses a write without a reason or with a bad exercise id", () => {
@@ -191,5 +193,70 @@ describe("workout MCP server", () => {
     mcpLimits.perMinute = 3;
     rpc("ping"); rpc("ping"); rpc("ping");
     expect(() => rpc("ping")).toThrow();
+  });
+
+  describe("exercises from the Free Exercise DB", () => {
+    const real = exerciseDbTransport.post;
+    let calls: any[] = [];
+    let answer: (msg: any, headers: any) => { status: number; body: string; headers?: any };
+    beforeEach(() => {
+      calls = [];
+      ddcore.cache.del("workout:exercise-db:session");
+      exerciseDbTransport.post = (url: string, body: any, headers: any) => {
+        calls.push({ url, body, headers });
+        const r = answer(body, headers);
+        return { headers: {}, ...r } as any;
+      };
+    });
+    afterEach(() => { exerciseDbTransport.post = real; });
+
+    const found = { total: 1, exercises: [{ id: "Barbell_Squat", name: "Barbell Squat" }] };
+
+    it("passes a search on to a stateless server and gives back its result", () => {
+      answer = (m) => ({ status: 200, body: JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(found) }], structuredContent: found } }) });
+      expect(ok("search_exercises", { query: "squat", muscle: "quadriceps", extra: "dropped" })).toEqual(found);
+      expect(calls.length).toBe(1);
+      expect(calls[0].url).toBe("https://free-exercise-db.giro.tec.br/mcp");
+      expect(calls[0].body.method).toBe("tools/call");
+      expect(calls[0].body.params).toEqual({ name: "search_exercises", arguments: { query: "squat", muscle: "quadriceps" } });
+      expect(calls[0].headers.Accept).toBe("application/json, text/event-stream");
+    });
+
+    it("reads an answer sent as an event stream, and the JSON in the text when there is no structuredContent", () => {
+      answer = (m) => ({ status: 200, body: "event: message\ndata: " + JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(found) }] } }) + "\n\n" });
+      expect(ok("get_exercises", { ids: ["Barbell_Squat"] })).toEqual(found);
+      expect(readAnswer("", 1)).toBe(null);
+    });
+
+    it("opens a session when the server asks for one, and keeps it for the next call", () => {
+      answer = (m, h) => {
+        if (m.method === "initialize") return { status: 200, body: JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: "2025-06-18", capabilities: {} } }), headers: { "Mcp-Session-Id": "s-1" } };
+        if (m.method === "notifications/initialized") return { status: 202, body: "" };
+        if (h["Mcp-Session-Id"] !== "s-1") return { status: 400, body: JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Bad Request: No valid session ID provided" } }) };
+        return { status: 200, body: JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "{}" }], structuredContent: { filters: {} } } }) };
+      };
+      expect(ok("list_filters")).toEqual({ filters: {} });
+      expect(calls.map((c) => c.body.method)).toEqual(["tools/call", "initialize", "notifications/initialized", "tools/call"]);
+      calls = [];
+      expect(ok("find_substitutes", { id: "Barbell_Squat" })).toEqual({ filters: {} });
+      expect(calls.map((c) => c.body.method)).toEqual(["tools/call"]);
+    });
+
+    it("turns a failure into a message for the model, not an internal error", () => {
+      answer = () => ({ status: 503, body: "down" });
+      const r = tool("search_exercises", { query: "x" });
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toContain("exercise database");
+      answer = (m) => ({ status: 200, body: JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { isError: true, content: [{ type: "text", text: "unknown id" }] } }) });
+      expect(tool("find_substitutes", { id: "Nope" }).content[0].text).toBe("unknown id");
+      exerciseDbTransport.post = () => { throw new Error("dial tcp: timeout"); };
+      expect(tool("list_filters").content[0].text).toContain("did not answer");
+    });
+
+    it("marks the exercise tools as read-only and reaching outside", () => {
+      const t = rpc("tools/list").result.tools.find((x: any) => x.name === "search_exercises");
+      expect(t.annotations.readOnlyHint).toBe(true);
+      expect(t.annotations.openWorldHint).toBe(true);
+    });
   });
 });
