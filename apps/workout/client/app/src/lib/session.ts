@@ -132,8 +132,8 @@ export function completeAll(s: LocalSession, now = Date.now()): LocalSession {
 	return { ...s, rest: null, sets: s.sets.map((r) => (r.done ? r : done(s, r, now))) };
 }
 
-/** A value typed on a set's row, done or not. A load typed on one set also goes to the sets of that exercise
- *  whose load is still blank, so the person types it once and changes only the sets that differ. */
+/** A value typed on a set's row, done or not. A load typed on one set also goes to every later set of that
+ *  exercise not done yet, and to earlier sets whose load is still blank; sets already done keep theirs. */
 export function editSet(s: LocalSession, item_key: string, set_no: number, patch: SetPatch): LocalSession {
 	const fill = patch.load_kg_done ?? null;
 	return {
@@ -141,7 +141,8 @@ export function editSet(s: LocalSession, item_key: string, set_no: number, patch
 		sets: s.sets.map((r) => {
 			if (r.item_key !== item_key) return r;
 			if (r.set_no === set_no) return { ...r, ...patch };
-			return fill !== null && r.load_kg_done === null && r.kind !== 'time' ? { ...r, load_kg_done: fill } : r;
+			if (fill === null || r.kind === 'time' || r.done) return r;
+			return r.set_no > set_no || r.load_kg_done === null ? { ...r, load_kg_done: fill } : r;
 		})
 	};
 }

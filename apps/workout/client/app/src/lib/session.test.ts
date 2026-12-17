@@ -52,14 +52,27 @@ describe('session', () => {
 		expect(s.sets[1]).toMatchObject({ reps_done: 10, done: false, done_at: null });
 	});
 
-	it('editSet: a load typed on one set fills the blank loads of the others, and a later set can still differ', () => {
+	it('editSet: a load typed on one set goes to every later set not done yet, and to blank earlier ones', () => {
 		let s = editSet(newLocalSession(B, NOW), 'rem', 1, { load_kg_done: 20 });
 		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 20, 20]);
 		s = editSet(s, 'rem', 2, { load_kg_done: 22.5 });
-		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 22.5, 20]);
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 22.5, 22.5]);
 		s = editSet(s, 'rem', 1, { load_kg_done: 25 });
-		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([25, 22.5, 20]);
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([25, 25, 25]);
 		expect(s.sets.filter((r) => r.item_key === 'sup').every((r) => r.load_kg_done === null)).toBe(true);
+	});
+
+	it('editSet: a set already done keeps its load when an earlier one changes', () => {
+		let s = editSet(newLocalSession(B, NOW), 'rem', 1, { load_kg_done: 20 });
+		s = markSet(s, 'rem', 2, undefined, NOW);
+		s = editSet(s, 'rem', 1, { load_kg_done: 25 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([25, 20, 25]);
+	});
+
+	it('editSet: a later change leaves earlier sets that have a load alone', () => {
+		let s = editSet(newLocalSession(B, NOW), 'rem', 1, { load_kg_done: 20 });
+		s = editSet(s, 'rem', 3, { load_kg_done: 30 });
+		expect(s.sets.filter((r) => r.item_key === 'rem').map((r) => r.load_kg_done)).toEqual([20, 20, 30]);
 	});
 
 	it('editSet: clearing a load clears only that set', () => {
