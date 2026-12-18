@@ -6,7 +6,7 @@ import { traineeMethod, loadOwned } from "../lib/owned";
 import { nextWorkout } from "../lib/rotation";
 import { planSnapshot, sessionDTO } from "../lib/snapshot";
 import { parseInstant, siteStamp, siteDate, mondayOf } from "../lib/dates";
-import { profileDoc, profileDTO } from "../lib/profile";
+import { profileDTO, writeProfile, PROFILE_CHOICES } from "../lib/profile";
 import { muscleBalance } from "../lib/muscles";
 import { weeklyFrequency } from "../lib/plan_tools";
 import { cardioList, insertCardio } from "../lib/cardio";
@@ -258,20 +258,14 @@ export const markChangesSeen = traineeMethod((args: any) => {
   return { ok: true };
 });
 
-const CHOICES: Record<string, string[]> = {
-  sex: ["male", "female"],
-  fitness_level: ["sedentary", "beginner", "intermediate", "advanced"],
-  daily_routine: ["seated", "on_feet", "physical"],
-};
-
 /** Saves the fields given (null or "" clears one) and returns the whole profile. */
 export const saveProfile = traineeMethod((args: any) => {
   const user = me();
-  const doc: any = profileDoc(user) || ddcore.newDoc("Trainee Profile", { user } as any);
+  const doc: Record<string, any> = {};
   const blank = (v: any) => v === null || v === "";
   for (const f of ["sex", "fitness_level", "daily_routine"]) {
     if (args[f] === undefined) continue;
-    if (!blank(args[f]) && !CHOICES[f].includes(args[f])) ddcore.throw(_("Invalid value for {0}", [f]));
+    if (!blank(args[f]) && !PROFILE_CHOICES[f].includes(args[f])) ddcore.throw(_("Invalid value for {0}", [f]));
     doc[f] = blank(args[f]) ? null : args[f];
   }
   if (args.birth_date !== undefined) {
@@ -286,7 +280,7 @@ export const saveProfile = traineeMethod((args: any) => {
     doc[f] = n;
   }
   if (args.notes !== undefined) doc.notes = blank(args.notes) ? null : String(args.notes).slice(0, 1000);
-  if (doc.id) doc.save(SYSTEM); else doc.insert(SYSTEM);
+  writeProfile(user, doc);
   return profileDTO(user);
 });
 

@@ -1,7 +1,7 @@
 // What Claude can read and change through the MCP, for one person (`owner`). Writes need a reason
 // and leave a Plan Change the app shows until it is seen. Runs under ddcore.runAs(owner).
 import { MUSCLES, muscleBalance } from "./muscles";
-import { profileDTO } from "./profile";
+import { profileDTO, writeProfile, profileLines, profileFieldNames, PROFILE_CHOICES } from "./profile";
 import { planSnapshot, workoutDTO, sessionDTO } from "./snapshot";
 import { nextWorkout } from "./rotation";
 import { mondayOf } from "./dates";
@@ -303,4 +303,47 @@ export function deleteSession(owner: string, args: any) {
   ddcore.deleteDoc("Workout Session", id, SYSTEM);
   record(owner, null, `Treino ${s.workout_code || ""} removido do histórico (${s.date || ""})`, reason, before, null);
   return { deleted: id };
+}
+
+// ---------------------------------------------------------------- profile
+
+export function getProfile(owner: string) {
+  return { profile: profileDTO(owner) };
+}
+
+const PROFILE_KEYS = ["birth_date", "sex", "height_cm", "fitness_level", "daily_routine", "training_days", "notes"];
+
+/** Creates or changes the person's profile: only the fields sent; null or "" clears one. */
+export function updateProfile(owner: string, args: any) {
+  const reason = reasonOf(args);
+  const given = (k: string) => args[k] !== undefined;
+  const blank = (v: any) => v === null || v === "";
+  const clean: Record<string, any> = {};
+  for (const f of ["sex", "fitness_level", "daily_routine"]) {
+    if (!given(f)) continue;
+    if (blank(args[f])) clean[f] = null;
+    else if (!PROFILE_CHOICES[f].includes(args[f])) fail(`${f} must be one of: ${PROFILE_CHOICES[f].join(", ")} (or null to clear it).`);
+    else clean[f] = args[f];
+  }
+  if (given("birth_date")) {
+    const d = dateArg(args.birth_date, "birth_date", "") || null;
+    const today = ddcore.utils.nowdate();
+    if (d && (d > ddcore.utils.addDays(today, -365 * 10) || d < ddcore.utils.addDays(today, -365 * 110))) {
+      fail("birth_date must be between 10 and 110 years ago.");
+    }
+    clean.birth_date = d;
+  }
+  if (given("height_cm")) {
+    const h = num(args.height_cm, "height_cm", 100, 250);
+    clean.height_cm = h === null ? null : Math.round(h * 10) / 10;
+  }
+  if (given("training_days")) clean.training_days = num(args.training_days, "training_days", 1, 7, true);
+  if (given("notes")) clean.notes = text(args.notes, "notes", 1000);
+  if (!Object.keys(clean).length) fail(`send at least one profile field to change: ${PROFILE_KEYS.join(", ")}.`);
+  const now = profileDTO(owner) as any;
+  const before: Record<string, any> = {};
+  for (const k of Object.keys(clean)) before[k] = now[k] ?? null;
+  writeProfile(owner, clean);
+  record(owner, null, `Perfil atualizado: ${profileFieldNames(clean).join(", ")}`, reason, before, { ...clean, lines: profileLines(clean) });
+  return { profile: profileDTO(owner) };
 }

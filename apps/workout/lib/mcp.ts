@@ -4,7 +4,7 @@
 // everything as the token's owner. The protocol part follows treino-tech's apps/training/lib/mcp.ts.
 import { MUSCLES } from "./muscles";
 import { EXERCISE_DB_TOOLS } from "./exercise_db";
-import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout, deleteSession, deleteMeasurement, logCardio, deleteCardio } from "./plan_tools";
+import { getOverview, listSessions, listMeasurements, listPlanChanges, upsertWorkout, setRotation, archiveWorkout, deleteSession, deleteMeasurement, logCardio, deleteCardio, getProfile, updateProfile } from "./plan_tools";
 
 export const SERVER_NAME = "workout";
 export const SERVER_VERSION = "0.1.0";
@@ -18,13 +18,15 @@ export const INSTRUCTIONS = [
   "Start with get_overview. To build or change workouts, pick exercises with this server's own search_exercises, get_exercises,",
   "list_filters and find_substitutes, which come from the Free Exercise DB (no other connector is needed), and copy the exact `id`",
   "into exercise_id and the imageUrls into images. Write name and tips in Brazilian Portuguese.",
-  "Before any write (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio), show the person what will change and write only after they say yes",
+  "Before any write (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio, update_profile), show the person what will change and write only after they say yes",
   "in the conversation. Every write needs `reason`, in Portuguese: the app shows it to the person with the change.",
   "upsert_workout replaces the whole list of items of that workout code; send every exercise that stays.",
   "Copy each exercise's primaryMuscles and secondaryMuscles from the Free Exercise DB into primary_muscles and secondary_muscles:",
   "the app's Músculos page and muscle_balance in get_overview come from them.",
   "get_overview's profile (age, sex, height, fitness level, daily routine, training days per week, notes such as injuries or goal,",
-  "BMI) is what the person typed about themselves; weigh it when you build or change workouts, and ask when something that matters is missing.",
+  "BMI) is what the person typed about themselves (get_profile reads it alone); weigh it when you build or change workouts, and ask when",
+  "something that matters is missing. When the person tells you their profile data, offer to save it with update_profile, which creates the",
+  "profile when there is none and changes only the fields sent (null clears one).",
 ].join(" ");
 
 
@@ -126,6 +128,26 @@ export const MCP_TOOLS: McpTool[] = [
     description: "Removes one logged cardio (for example logged twice or by mistake); it cannot be undone. Use the id from get_overview's recent_cardio or list_sessions' cardio. Only after the person agreed in the conversation.",
     inputSchema: object({ id: str("cardio id"), reason: reasonProp }, ["id", "reason"]),
     handler: deleteCardio,
+  },
+  {
+    name: "get_profile", title: "Profile",
+    description: "The person's profile as they or you saved it: birth date and age, sex, height, fitness level, daily routine, training days per week, notes (injuries, limits, goal) and the BMI from the newest weight. A field not filled in comes back null.",
+    inputSchema: object({}), handler: (o) => getProfile(o),
+  },
+  {
+    name: "update_profile", title: "Create or update the profile", write: true,
+    description: "Saves what the person told you about themselves, creating the profile when there is none. Send only the fields that change; a field left out stays as it is, and null or \"\" clears it. Returns the whole profile. Only after the person agreed in the conversation.",
+    inputSchema: object({
+      birth_date: { ...dateProp("YYYY-MM-DD, 10 to 110 years ago"), type: ["string", "null"] },
+      sex: { type: ["string", "null"], enum: ["male", "female", "", null] },
+      height_cm: { type: ["number", "null"], minimum: 100, maximum: 250, description: "height in centimeters" },
+      fitness_level: { type: ["string", "null"], enum: ["sedentary", "beginner", "intermediate", "advanced", "", null], description: "current conditioning" },
+      daily_routine: { type: ["string", "null"], enum: ["seated", "on_feet", "physical", "", null], description: "seated most of the day, on feet or walking a good part of it, or heavy physical work" },
+      training_days: { type: ["integer", "null"], minimum: 1, maximum: 7, description: "days of training per week the person aims for" },
+      notes: { type: ["string", "null"], maxLength: 1000, description: "injuries, limits, goal, in Portuguese" },
+      reason: reasonProp,
+    }, ["reason"]),
+    handler: updateProfile,
   },
   ...EXERCISE_DB_TOOLS,
 ];

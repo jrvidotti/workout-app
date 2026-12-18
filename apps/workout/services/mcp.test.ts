@@ -46,7 +46,7 @@ describe("workout MCP server", () => {
     expect(init.instructions).toContain("Free Exercise DB");
     expect(rpc("initialize", { protocolVersion: "1999-01-01" }).result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
     const names = rpc("tools/list").result.tools.map((t: any) => t.name).sort();
-    expect(names).toEqual(["archive_workout", "delete_cardio", "delete_measurement", "delete_session", "find_substitutes", "get_exercises", "get_overview", "list_filters", "list_measurements", "list_plan_changes", "list_sessions", "log_cardio", "search_exercises", "set_rotation", "upsert_workout"]);
+    expect(names).toEqual(["archive_workout", "delete_cardio", "delete_measurement", "delete_session", "find_substitutes", "get_exercises", "get_overview", "get_profile", "list_filters", "list_measurements", "list_plan_changes", "list_sessions", "log_cardio", "search_exercises", "set_rotation", "update_profile", "upsert_workout"]);
     expect(init.instructions).toContain("no other connector is needed");
   });
 
@@ -193,6 +193,59 @@ describe("workout MCP server", () => {
     mcpLimits.perMinute = 3;
     rpc("ping"); rpc("ping"); rpc("ping");
     expect(() => rpc("ping")).toThrow();
+  });
+
+  describe("profile", () => {
+    const profile = () => ok("get_profile").profile;
+
+    it("creates the profile when there is none and records the change", () => {
+      expect(profile().height_cm).toBe(null);
+      const r = ok("update_profile", {
+        birth_date: "1980-01-15", sex: "male", height_cm: 178, fitness_level: "intermediate", daily_routine: "seated",
+        training_days: 5, notes: "joelho direito sensível", reason: "Perfil passado na conversa",
+      });
+      expect(r.profile.sex).toBe("male");
+      expect(r.profile.age >= 46).toBe(true);
+      expect(profile().training_days).toBe(5);
+      expect(ok("get_overview").profile.notes).toBe("joelho direito sensível");
+      const change = ok("list_plan_changes").changes[0];
+      expect(change.summary).toContain("Perfil atualizado");
+      expect(change.reason).toBe("Perfil passado na conversa");
+    });
+
+    it("changes only the fields sent and clears one sent as null or empty", () => {
+      ok("update_profile", { height_cm: 178, training_days: 5, notes: "joelho", reason: "início" });
+      const r = ok("update_profile", { training_days: 4, notes: "", reason: "agora treina 4 dias" });
+      expect(r.profile.training_days).toBe(4);
+      expect(r.profile.notes).toBe(null);
+      expect(r.profile.height_cm).toBe(178);
+      expect(ok("update_profile", { training_days: null, reason: "não sabe" }).profile.training_days).toBe(null);
+    });
+
+    it("refuses a missing reason, no field, and values out of range, saving nothing", () => {
+      expect(tool("update_profile", { height_cm: 178 }).isError).toBe(true);
+      expect(tool("update_profile", { reason: "nada" }).content[0].text).toContain("at least one");
+      expect(tool("update_profile", { sex: "x", reason: "r" }).content[0].text).toContain("sex");
+      expect(tool("update_profile", { height_cm: 50, reason: "r" }).content[0].text).toContain("height_cm");
+      expect(tool("update_profile", { training_days: 8, reason: "r" }).isError).toBe(true);
+      expect(tool("update_profile", { birth_date: ddcore.utils.nowdate(), reason: "r" }).content[0].text).toContain("birth_date");
+      expect(tool("update_profile", { birth_date: "15/01/1980", reason: "r" }).isError).toBe(true);
+      expect(ddcore.db.count("Trainee Profile", [["user", "=", "m@x.com"]] as any)).toBe(0);
+    });
+
+    it("keeps each person's profile apart", () => {
+      trainee("o@x.com");
+      const other = tokenFor("o@x.com").token;
+      ok("update_profile", { height_cm: 160, reason: "r" }, other);
+      expect(profile().height_cm).toBe(null);
+      expect(ok("get_profile", {}, other).profile.height_cm).toBe(160);
+    });
+
+    it("marks update_profile as a write and get_profile as a read", () => {
+      const tools = rpc("tools/list").result.tools;
+      expect(tools.find((t: any) => t.name === "update_profile").annotations.readOnlyHint).toBe(false);
+      expect(tools.find((t: any) => t.name === "get_profile").annotations.readOnlyHint).toBe(true);
+    });
   });
 
   describe("exercises from the Free Exercise DB", () => {

@@ -195,6 +195,19 @@ describe("coach chat", () => {
     expect(ddcore.db.count("Cardio Session", [["user", "=", "c@x.com"]] as any)).toBe(1);
   });
 
+  it("shows a profile update as a change and saves it only on Confirmar", () => {
+    trainee("c@x.com");
+    replies.push(msg([use("p1", "update_profile", { height_cm: 178.5, fitness_level: "intermediate", notes: "", reason: "Dados que você passou" })], "tool_use"));
+    let v = say("c@x.com", "tenho 1,785 m e treino há 2 anos");
+    let card = v.entries.find((e: any) => e.id === "p1");
+    expect(card.status).toBe("pending");
+    expect(card.title).toBe("Atualizar o seu perfil");
+    expect(card.lines).toEqual(["Altura: 178,5 cm", "Condicionamento: intermediário", "Observações: apagado"]);
+    expect(ddcore.db.count("Trainee Profile", [["user", "=", "c@x.com"]] as any)).toBe(0);
+    as("c@x.com", () => call(confirm, { approve: true, id: "p1" }));
+    expect(ddcore.db.getValue("Trainee Profile", { user: "c@x.com" } as any, "height_cm")).toBe(178.5);
+  });
+
   it("allows one change at a time", () => {
     trainee("c@x.com");
     workout("c@x.com", "A", 1);

@@ -5,12 +5,13 @@
 //   POST /v1/messages over ddcore.http.
 // - The app's tools (lib/mcp.ts) run here as the person. Claude reaches the Free Exercise DB itself,
 //   through the MCP connector.
-// - A tool that writes (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio) never runs on Claude's word: the
+// - A tool that writes (upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio, update_profile) never runs on Claude's word: the
 //   turn stops, the phone shows the change, and it runs only when the person taps Confirmar
 //   (services/coach.ts confirm).
 // - A turn runs in a job (several calls of several seconds each); the phone polls services/coach.ts state.
 import { MCP_TOOLS, INSTRUCTIONS } from "./mcp";
 import { cardioLine } from "./cardio";
+import { profileLines } from "./profile";
 
 const SYSTEM_OPTS = { ignorePermissions: true } as any;
 export const API_URL = "https://api.anthropic.com/v1/messages";
@@ -42,7 +43,7 @@ const SYSTEM_PROMPT = [
   "Responda sempre em português do Brasil, em mensagens curtas e diretas, como numa conversa de chat. Use listas só quando ajudarem.",
   `Além das ferramentas do aplicativo, você tem as do servidor "${EXERCISES}" (o Free Exercise DB: search_exercises, get_exercises,`,
   "find_substitutes). Comece por get_overview quando precisar do plano, do histórico ou do perfil.",
-  "Confirmação aqui no aplicativo: quando você chama upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio ou delete_cardio, a pessoa vê a alteração num",
+  "Confirmação aqui no aplicativo: quando você chama upsert_workout, set_rotation, archive_workout, delete_session, delete_measurement, log_cardio, delete_cardio ou update_profile, a pessoa vê a alteração num",
   "cartão com o seu `reason` e só ela grava, tocando Confirmar. Esse toque é o sim dela e substitui o sim na conversa: não peça",
   "um sim em texto antes. Diga em uma ou duas frases o que vai mudar e chame a ferramenta. Uma alteração por vez. Se ela recusar,",
   "não repita a mesma alteração sem ela pedir.",
@@ -271,6 +272,11 @@ export function changeSummary(owner: string, name: string, input: any, compare =
     const parts = [rows[0].weight_kg != null ? `${n(rows[0].weight_kg)} kg` : "", rows[0].waist_cm != null ? `${n(rows[0].waist_cm)} cm` : ""].filter(Boolean);
     return { title: `Remover as medidas de ${date.split("-").reverse().join("/")}`, lines: [`${parts.join(" · ") || "Sem valores"}. Não dá para desfazer.`] };
   }
+  if (name === "update_profile") {
+    const fields: Record<string, any> = {};
+    for (const k of ["birth_date", "sex", "height_cm", "fitness_level", "daily_routine", "training_days", "notes"]) if (input[k] !== undefined) fields[k] = input[k];
+    return { title: compare ? "Atualizar o seu perfil" : "Perfil atualizado", lines: profileLines(fields) };
+  }
   if (name === "archive_workout") return { title: `Arquivar o treino ${input.code ?? ""}`, lines: ["O histórico do treino continua guardado."] };
   return { title: name, lines: [] };
 }
@@ -280,6 +286,7 @@ const READ_LABEL: Record<string, string> = {
   list_sessions: "Consultou seus treinos",
   list_measurements: "Consultou suas medidas",
   list_plan_changes: "Consultou as alterações do plano",
+  get_profile: "Consultou seu perfil",
 };
 
 /** The conversation as the phone draws it. */
