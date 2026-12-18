@@ -110,6 +110,18 @@ export interface Overview {
 	muscles?: MuscleBalance;
 	/** Cardio since Monday, oldest first; missing on an older server. */
 	cardio_week?: Cardio[];
+	/** The person's notes on exercises, newest first; missing on an older server. */
+	exercise_notes?: ExerciseNote[];
+}
+
+/** What the person wrote about one exercise, whatever workout holds it. */
+export interface ExerciseNote {
+	/** The Free Exercise DB id, or "name:" and the name in lower case. */
+	exercise_key: string;
+	exercise_id: string | null;
+	exercise_name: string | null;
+	note: string;
+	updated: string;
 }
 
 export type Sex = 'male' | 'female';

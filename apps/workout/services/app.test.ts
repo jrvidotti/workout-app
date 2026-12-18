@@ -3,7 +3,7 @@ import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
 import {
   overview, startSession, saveSession, finishSession, abandonSession, getSession, listSessions,
   saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress, deleteSession, deleteMeasurement, saveCardio, deleteCardio, listCardio,
-  saveMeasurementPhoto, measurementPhoto, removeMeasurementPhoto,
+  saveMeasurementPhoto, measurementPhoto, removeMeasurementPhoto, saveExerciseNote,
 } from "./app";
 
 const call = (fn: any, args: any = {}) => (fn.fn ?? fn.handler ?? fn)(args, {});
@@ -454,5 +454,38 @@ describe("cardio", () => {
       expect(call(deleteCardio, { id })).toEqual({ ok: true });
       expect(call(listCardio, {}).length).toBe(0);
     });
+  });
+});
+
+describe("exercise notes", () => {
+  it("keeps one note per exercise, by id or by name, and an empty note removes it", () => {
+    setup();
+    as("s@x.com", () => {
+      const n = call(saveExerciseNote, { exercise_id: "Barbell_Squat", name: "Agachamento", note: "  Banco na altura 4  " }).note;
+      expect(n.note).toBe("Banco na altura 4");
+      expect(n.exercise_key).toBe("Barbell_Squat");
+      call(saveExerciseNote, { exercise_id: "Barbell_Squat", name: "Agachamento livre", note: "Joelho incomodou, subir só 2 kg" });
+      call(saveExerciseNote, { exercise_id: null, name: "Prancha  Lateral", note: "30 s de cada lado" });
+      const notes = call(overview).exercise_notes;
+      expect(notes.length).toBe(2);
+      const squat = notes.find((x: any) => x.exercise_key === "Barbell_Squat");
+      expect(squat.note).toBe("Joelho incomodou, subir só 2 kg");
+      expect(squat.exercise_name).toBe("Agachamento livre");
+      expect(notes.some((x: any) => x.exercise_key === "name:prancha lateral")).toBe(true);
+      expect(call(saveExerciseNote, { exercise_id: "Barbell_Squat", note: "" }).note).toBe(null);
+      expect(call(overview).exercise_notes.length).toBe(1);
+      expect(() => call(saveExerciseNote, { note: "sem exercício" })).toThrow();
+    });
+  });
+
+  it("keeps each person's notes to themselves", () => {
+    setup();
+    trainee("t@x.com");
+    as("s@x.com", () => call(saveExerciseNote, { exercise_id: "Pushups", name: "Flexão", note: "mãos mais abertas" }));
+    as("t@x.com", () => {
+      expect(call(overview).exercise_notes).toEqual([]);
+      call(saveExerciseNote, { exercise_id: "Pushups", name: "Flexão", note: "minha" });
+    });
+    as("s@x.com", () => expect(call(overview).exercise_notes[0].note).toBe("mãos mais abertas"));
   });
 });

@@ -1,6 +1,7 @@
 // What Claude can read and change through the MCP, for one person (`owner`). Writes need a reason
 // and leave a Plan Change the app shows until it is seen. Runs under ddcore.runAs(owner).
 import { MUSCLES, muscleBalance } from "./muscles";
+import { exerciseNotes, noteKey } from "./notes";
 import { profileDTO, writeProfile, profileLines, profileFieldNames, PROFILE_CHOICES } from "./profile";
 import { planSnapshot, workoutDTO, sessionDTO } from "./snapshot";
 import { nextWorkout } from "./rotation";
@@ -129,6 +130,9 @@ function rotationState(owner: string) {
 
 export function getOverview(owner: string) {
   const plan = planSnapshot(owner);
+  const notes = exerciseNotes(owner);
+  const noteOf = new Map(notes.map((n) => [n.exercise_key, n.note]));
+  for (const w of plan.workouts) for (const i of w.items as any[]) i.person_note = noteOf.get(noteKey(i.exercise_id, i.name)) ?? null;
   const next = nextWorkout(owner);
   const open = ddcore.db.getAll("Workout Session", { fields: ["id"], filters: [["user", "=", owner], ["status", "=", "In Progress"]], limit: 1 } as any) as any[];
   const recent = (ddcore.db.getAll("Workout Session", {
@@ -149,6 +153,7 @@ export function getOverview(owner: string) {
     weekly_frequency: weeklyFrequency(owner, 4),
     profile: profileDTO(owner),
     muscle_balance: muscleBalance(plan.workouts),
+    exercise_notes: notes,
   };
 }
 

@@ -31,6 +31,9 @@ export const INSTRUCTIONS = [
   "the muscles that workout trains, done in one go before the exercises (light cardio, mobility and light activation sets). Pick them",
   "with search_exercises when you can (categories cardio or stretching) and copy the id and imageUrls; write name, amount and tips in",
   "Brazilian Portuguese. The warm-up does not count in muscle balance.",
+  "Each plan item's person_note in get_overview is what the person wrote about that exercise in the app's exercise screen (a machine",
+  "setting, a pain, a load to try); exercise_notes lists all of them, newest first, also for exercises no longer in the plan. Read them",
+  "before you build or change a workout, weigh them, and say which ones you followed. Only the person writes or clears them, in the app.",
 ].join(" ");
 
 
@@ -69,7 +72,7 @@ type McpTool = { name: string; title: string; description: string; inputSchema: 
 export const MCP_TOOLS: McpTool[] = [
   {
     name: "get_overview", title: "Overview",
-    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 finished sessions (id, difficulty, notes, sets done), the last 10 cardio logged outside the plan (recent_cardio), the last 12 weeks of measurements, the finished sessions and cardio per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out).",
+    description: "The active plan (workouts in rotation order with their exercises), archived codes, the next workout, a session under way, the last 10 finished sessions (id, difficulty, notes, sets done), the last 10 cardio logged outside the plan (recent_cardio), the last 12 weeks of measurements, the finished sessions and cardio per week of the last 4 weeks, the person's profile (age, sex, height, fitness level, daily routine, training days, notes, BMI) and the muscle balance of the plan (weighted sets and % per muscle, per workout and in total; primary 1, secondary 0.5 per set; time exercises left out), and the person's own notes on exercises (person_note on each plan item, and exercise_notes with all of them, newest first).",
     inputSchema: object({}), handler: (o) => getOverview(o),
   },
   {

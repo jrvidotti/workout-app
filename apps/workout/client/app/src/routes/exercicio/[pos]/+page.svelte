@@ -2,11 +2,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { ArrowLeft, ChevronLeft, ChevronRight, Dumbbell, List, Timer } from '@lucide/svelte';
+	import { ArrowLeft, ChevronLeft, ChevronRight, Dumbbell, List, NotepadText, Timer } from '@lucide/svelte';
 	import { app } from '$lib/app.svelte';
+	import NoteDialog from '$lib/components/NoteDialog.svelte';
 	import SessionRest from '$lib/components/SessionRest.svelte';
 	import SetLines from '$lib/components/SetLines.svelte';
 	import { exerciseNav, planLine } from '$lib/format';
+	import { noteFor } from '$lib/notes';
 	import { editSet, uncheckSet } from '$lib/session';
 	import { elapsed, formatClock } from '$lib/timer';
 	import { keepAwake } from '$lib/wake';
@@ -18,6 +20,8 @@
 	const s = $derived(app.session);
 	const rows = $derived(s && item ? s.sets.filter((r) => r.item_key === item.item_key) : []);
 	const back = $derived(resolve(s ? '/sessao' : '/'));
+	const note = $derived(item ? noteFor(app.overview?.exercise_notes, item) : null);
+	let editing = $state(false);
 
 	let now = $state(Date.now());
 	// The Free Exercise DB has two photos per exercise (start and end of the move): alternate them.
@@ -43,6 +47,16 @@
 			{#if items.length}<p class="label-caps text-muted">Exercício {pos + 1} de {items.length}</p>{/if}
 			<h1 class="truncate text-lg font-bold">{item?.name ?? 'Exercício'}</h1>
 		</div>
+		{#if item}
+			<button
+				class="relative -mr-1 p-2 {note ? 'text-accent' : 'text-muted'}"
+				aria-label={note ? 'Ver ou mudar a anotação' : 'Anotar sobre este exercício'}
+				onclick={() => (editing = true)}
+			>
+				<NotepadText size={22} />
+				{#if note}<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent"></span>{/if}
+			</button>
+		{/if}
 		{#if s}
 			<p class="num flex items-center gap-1 text-xl font-bold" aria-label="Tempo total">
 				<Timer size={18} />{formatClock(elapsed(Date.parse(s.started_at), now))}
@@ -61,6 +75,12 @@
 			{/if}
 		</div>
 		<p class="font-medium">{planLine(item)}</p>
+		{#if note}
+			<button class="flex items-start gap-2 rounded-xl border border-accent/40 bg-accent-tint p-3 text-left text-sm" onclick={() => (editing = true)}>
+				<NotepadText size={18} class="mt-0.5 shrink-0 text-accent" />
+				<span class="min-w-0"><span class="block text-xs font-semibold text-accent-dark">Sua anotação</span><span class="block whitespace-pre-line">{note.note}</span></span>
+			</button>
+		{/if}
 		{#if s && rows.length}
 			<section>
 				<SetLines
@@ -108,3 +128,16 @@
 {/if}
 
 <SessionRest {now} />
+
+{#if item}
+	<NoteDialog
+		open={editing}
+		exercise={item.name}
+		note={note?.note ?? ''}
+		onsave={(text) => {
+			editing = false;
+			void app.saveNote(item, text);
+		}}
+		onclose={() => (editing = false)}
+	/>
+{/if}

@@ -80,6 +80,22 @@ describe('a workout without signal', () => {
 		expect(app.pending).toBe(0);
 	});
 
+	it('keeps a note on an exercise on the phone without signal and sends the newest one later', async () => {
+		let online = false;
+		const calls: Call[] = [];
+		vi.stubGlobal('fetch', server(calls, () => online));
+		storage.setItem('workout.overview', JSON.stringify({ me: { name: 'S', email: 's' }, plan: { workouts: [A] }, next: 'W-A', open: null, week: [], measurements: [], changes: [] }));
+		let app = await freshApp();
+		await app.saveNote(A.items[0], 'Banco na altura 3');
+		await app.saveNote(A.items[0], ' Banco na altura 4 ');
+		app = await freshApp(); // the tab was closed
+		expect(app.overview?.exercise_notes?.[0]).toMatchObject({ exercise_key: 'Barbell_Squat', note: 'Banco na altura 4' });
+		online = true;
+		await app.sync();
+		const sent = calls.filter((c) => c.method === 'app.saveExerciseNote');
+		expect(sent.map((c) => c.body)).toEqual([{ exercise_id: 'Barbell_Squat', name: 'Agachamento', note: 'Banco na altura 4' }]);
+	});
+
 	it('with signal, saves name the session by the id the server gave', async () => {
 		const calls: Call[] = [];
 		vi.stubGlobal('fetch', server(calls, () => true));

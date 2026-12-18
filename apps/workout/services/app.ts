@@ -10,6 +10,7 @@ import { profileDTO, writeProfile, PROFILE_CHOICES } from "../lib/profile";
 import { muscleBalance } from "../lib/muscles";
 import { weeklyFrequency } from "../lib/plan_tools";
 import { cardioList, insertCardio } from "../lib/cardio";
+import { exerciseNotes, writeNote } from "../lib/notes";
 
 const SYSTEM = { ignorePermissions: true } as any;
 const H = 3600 * 1000;
@@ -139,6 +140,7 @@ export const overview = traineeMethod(() => {
     profile: profileDTO(user),
     muscles: muscleBalance(plan.workouts),
     cardio_week: cardioList(user, monday).reverse(),
+    exercise_notes: exerciseNotes(user),
   };
 });
 
@@ -341,6 +343,9 @@ export const markChangesSeen = traineeMethod((args: any) => {
   }
   return { ok: true };
 });
+
+/** Saves the caller's note on an exercise (empty removes it). Returns the note, or null once removed. */
+export const saveExerciseNote = traineeMethod((args: any) => ({ note: writeNote(me(), args.exercise_id, args.name, args.note) }));
 
 /** Saves the fields given (null or "" clears one) and returns the whole profile. */
 export const saveProfile = traineeMethod((args: any) => {

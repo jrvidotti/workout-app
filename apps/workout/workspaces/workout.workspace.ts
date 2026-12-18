@@ -14,6 +14,7 @@ export default defineWorkspace({
     { label: "Cardio Sessions", doctype: "Cardio Session", icon: "activity" },
     { label: "Body Measurements", doctype: "Body Measurement", icon: "scale" },
     { label: "Trainee Profiles", doctype: "Trainee Profile", icon: "user" },
+    { label: "Exercise Notes", doctype: "Exercise Note", icon: "notepad-text" },
     { label: "Plan Changes", doctype: "Plan Change", icon: "history" },
     { label: "Coach Chats", doctype: "Coach Chat", icon: "message-square" },
     { label: "MCP Tokens", doctype: "MCP Token", icon: "key-round" },
@@ -38,6 +39,7 @@ export default defineWorkspace({
         { label: "Workout Sessions", doctype: "Workout Session" },
         { label: "Cardio Sessions", doctype: "Cardio Session" },
         { label: "Body Measurements", doctype: "Body Measurement" },
+        { label: "Exercise Notes", doctype: "Exercise Note" },
       ],
     },
     {

@@ -6,7 +6,8 @@ import { queue } from './queue.ts';
 import { completeItem, doWarmup, fromServer, undoWarmup, markSet, newLocalSession, ref, toSaveArgs, uncompleteItem, type LocalSession } from './session.ts';
 import { store } from './store.ts';
 import { SYNC_GRACE_MS, showPendingNotice } from './sync.ts';
-import type { Overview, Workout } from './types.ts';
+import { noteKey, withNote } from './notes.ts';
+import type { Item, Overview, Workout } from './types.ts';
 
 class AppState {
 	overview = $state<Overview | null>(store.overview.load());
@@ -239,6 +240,21 @@ class AppState {
 			store.overview.save(this.overview);
 		}
 		queue.enqueue({ method: 'markChangesSeen', args: { ids }, key: `seen:${ids.join(',')}` });
+		await queue.flush();
+	}
+
+	/** Saves the note on an exercise on the phone at once and sends it; a blank note removes it. */
+	async saveNote(item: Pick<Item, 'exercise_id' | 'name'>, text: string): Promise<void> {
+		if (this.overview) {
+			const now = new Date().toISOString();
+			this.overview = { ...this.overview, exercise_notes: withNote(this.overview.exercise_notes, item, text, now) };
+			store.overview.save(this.overview);
+		}
+		queue.enqueue({
+			method: 'saveExerciseNote',
+			args: { exercise_id: item.exercise_id, name: item.name, note: text.trim() },
+			key: `note:${noteKey(item.exercise_id, item.name)}`
+		});
 		await queue.flush();
 	}
 

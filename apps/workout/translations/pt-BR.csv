@@ -159,3 +159,7 @@ Side Photo,Foto de perfil,# workout.doctypes.body_measurement.body_measurement.d
 The photo is too large,A foto é grande demais,# apps/workout/services/app.ts
 "The photo must be a JPEG, PNG or WebP image","A foto precisa ser uma imagem JPEG, PNG ou WebP",# apps/workout/services/app.ts
 The photo must be front or side,A foto precisa ser de frente ou de perfil,# apps/workout/services/app.ts
+Exercise,Exercício
+Exercise Key,Chave do exercício
+Exercise Note,Anotação do exercício
+Exercise Notes,Anotações dos exercícios

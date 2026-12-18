@@ -4,6 +4,7 @@ import { create, revoke } from "./tokens";
 import { PROTOCOL_VERSIONS, mcpLimits } from "../lib/mcp";
 import { exerciseDbTransport, readAnswer } from "../lib/exercise_db";
 import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
+import { writeNote } from "../lib/notes";
 
 // Claude's connector calls the endpoint as Guest, with the person's token in the path.
 
@@ -86,6 +87,20 @@ describe("workout MCP server", () => {
     expect(o.plan.workouts[0].items[0].primary_muscles).toEqual(["quadriceps"]);
     expect(o.muscle_balance.total.map((m: any) => m.muscle)).toEqual(["quadriceps", "glutes", "hamstrings"]);
     expect(o.profile.height_cm).toBe(null);
+  });
+
+  it("shows the person's notes on each exercise and all of them in exercise_notes", () => {
+    ok("upsert_workout", { code: "A", title: "Pernas", sequence: 1, reason: "notas", items: [ITEM, { name: "Prancha", kind: "time", minutes: 1 }] });
+    ddcore.test.asUser("m@x.com", () => {
+      writeNote("m@x.com", "Barbell_Squat", "Agachamento livre", "Joelho incomodou na última série");
+      writeNote("m@x.com", "", "Prancha", "Fazer no colchonete");
+      writeNote("m@x.com", "Old_One", "Leg press", "Máquina 2");
+    });
+    const o = ok("get_overview");
+    expect(o.plan.workouts[0].items.map((i: any) => i.person_note)).toEqual(["Joelho incomodou na última série", "Fazer no colchonete"]);
+    expect(o.exercise_notes.length).toBe(3);
+    expect(o.exercise_notes.some((n: any) => n.exercise_name === "Leg press")).toBe(true);
+    expect(rpc("initialize", { protocolVersion: "2025-06-18" }).result.instructions).toContain("person_note");
   });
 
   it("keeps a warm-up per workout, done in one go, and keeps it when an update leaves it out", () => {
