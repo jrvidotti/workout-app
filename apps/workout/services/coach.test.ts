@@ -196,6 +196,14 @@ describe("coach chat", () => {
     expect(card.title).toBe("Medidas removidas");
   });
 
+  it("says when a measurement removal also takes the day's photos", () => {
+    trainee("c@x.com");
+    ddcore.newDoc("Body Measurement", { user: "c@x.com", date: "2026-12-11", weight_kg: 82, front_photo: "/private/files/front.jpg" } as any).insert(SYSTEM);
+    replies.push(msg([use("m2", "delete_measurement", { date: "2026-12-11", reason: "Dia errado" })], "tool_use"));
+    const card = say("c@x.com", "apaga a medida do dia 11").entries.find((e: any) => e.id === "m2");
+    expect(card.lines).toEqual(["82 kg. As fotos de frente deste dia também saem. Não dá para desfazer."]);
+  });
+
   it("shows cardio logging as a change and logs it only on Confirmar", () => {
     trainee("c@x.com");
     replies.push(msg([use("k1", "log_cardio", { date: "2026-12-15", activity: "volleyball", minutes: 90, effort: 4, reason: "Vôlei de ontem" })], "tool_use"));

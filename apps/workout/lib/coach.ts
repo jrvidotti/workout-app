@@ -270,12 +270,14 @@ export function changeSummary(owner: string, name: string, input: any, compare =
   if (name === "delete_measurement") {
     const date = String(input.date ?? "").slice(0, 10);
     const rows = compare && date ? ddcore.db.getAll("Body Measurement", {
-      fields: ["weight_kg", "waist_cm"], filters: [["user", "=", owner], ["date", "=", date]], limit: 1,
+      fields: ["weight_kg", "waist_cm", "front_photo", "side_photo"], filters: [["user", "=", owner], ["date", "=", date]], limit: 1,
     } as any) as any[] : [];
     if (!rows.length) return { title: "Medidas removidas", lines: [] };
+    const photos = [rows[0].front_photo ? "de frente" : "", rows[0].side_photo ? "de perfil" : ""].filter(Boolean);
+    const photoLine = photos.length ? ` As fotos ${photos.join(" e ")} deste dia também saem.` : "";
     const n = (v: any) => String(v).replace(".", ",");
     const parts = [rows[0].weight_kg != null ? `${n(rows[0].weight_kg)} kg` : "", rows[0].waist_cm != null ? `${n(rows[0].waist_cm)} cm` : ""].filter(Boolean);
-    return { title: `Remover as medidas de ${date.split("-").reverse().join("/")}`, lines: [`${parts.join(" · ") || "Sem valores"}. Não dá para desfazer.`] };
+    return { title: `Remover as medidas de ${date.split("-").reverse().join("/")}`, lines: [`${parts.join(" · ") || "Sem valores"}.${photoLine} Não dá para desfazer.`] };
   }
   if (name === "update_profile") {
     const fields: Record<string, any> = {};

@@ -119,7 +119,7 @@ export const MCP_TOOLS: McpTool[] = [
   },
   {
     name: "delete_measurement", title: "Remove one day's measurements", write: true,
-    description: "Removes the body measurements (weight, waist, note) logged on one day, for example a wrong weight; it cannot be undone. Use the date from list_measurements or get_overview. Only after the person agreed in the conversation.",
+    description: "Removes the body measurements (weight, waist, note) logged on one day, and that day's photos if any, for example a wrong weight; it cannot be undone. Use the date from list_measurements or get_overview. Only after the person agreed in the conversation.",
     inputSchema: object({ date: dateProp("the day of the measurements, YYYY-MM-DD"), reason: reasonProp }, ["date", "reason"]),
     handler: deleteMeasurement,
   },

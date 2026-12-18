@@ -3,6 +3,7 @@ import { trainee, workout, SYSTEM } from "../lib/test_fixtures";
 import {
   overview, startSession, saveSession, finishSession, abandonSession, getSession, listSessions,
   saveMeasurement, listMeasurements, markChangesSeen, saveProfile, progress, deleteSession, deleteMeasurement, saveCardio, deleteCardio, listCardio,
+  saveMeasurementPhoto, measurementPhoto, removeMeasurementPhoto,
 } from "./app";
 
 const call = (fn: any, args: any = {}) => (fn.fn ?? fn.handler ?? fn)(args, {});
@@ -343,6 +344,80 @@ describe("deleteMeasurement", () => {
       expect(() => call(deleteMeasurement, { date: "" })).toThrow();
     });
     as("s@x.com", () => { expect(call(listMeasurements, {}).length).toBe(1); });
+  });
+});
+
+// A 2x2 JPEG, enough for the image check.
+const JPEG = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDgqKKK8M/VD//Z";
+const filesOf = (id: string) => ddcore.db.getAll("File", {
+  fields: ["id", "file_url", "is_private"], filters: [["attached_to_doctype", "=", "Body Measurement"], ["attached_to_id", "=", id]],
+} as any) as any[];
+const photos = (m: any) => [m.front_photo, m.side_photo];
+const measurementId = (user: string, date: string) => (ddcore.db.getAll("Body Measurement", {
+  fields: ["id"], filters: [["user", "=", user], ["date", "=", date]], limit: 1,
+} as any) as any[])[0]?.id;
+
+describe("measurement photos", () => {
+  it("keeps a private front and side photo on the day, and gives them back only to their owner", () => {
+    setup();
+    trainee("t@x.com");
+    as("s@x.com", () => {
+      call(saveMeasurement, { date: "2026-12-01", weight_kg: 90 });
+      expect(photos(call(listMeasurements, {})[0])).toEqual([false, false]);
+      const saved = call(saveMeasurementPhoto, { date: "2026-12-01", kind: "front", content_base64: JPEG, content_type: "image/jpeg" });
+      expect([saved.date, ...photos(saved)]).toEqual(["2026-12-01", true, false]);
+      call(saveMeasurementPhoto, { date: "2026-12-01", kind: "side", content_base64: JPEG, content_type: "image/jpeg" });
+      expect(photos(call(listMeasurements, {})[0])).toEqual([true, true]);
+      const p = call(measurementPhoto, { date: "2026-12-01", kind: "front" });
+      expect(p.content_type).toBe("image/jpeg");
+      expect(p.base64).toBe(JPEG);
+    });
+    const files = filesOf(measurementId("s@x.com", "2026-12-01"));
+    expect(files.length).toBe(2);
+    expect(files.every((f) => !!f.is_private && String(f.file_url).startsWith("/private/files/"))).toBe(true);
+    as("t@x.com", () => {
+      expect(() => call(measurementPhoto, { date: "2026-12-01", kind: "front" })).toThrow();
+    });
+  });
+
+  it("replaces a photo without leaving the old file, and removes one", () => {
+    setup();
+    as("s@x.com", () => {
+      call(saveMeasurement, { date: "2026-12-01", waist_cm: 100 });
+      call(saveMeasurementPhoto, { date: "2026-12-01", kind: "front", content_base64: JPEG, content_type: "image/jpeg" });
+      call(saveMeasurementPhoto, { date: "2026-12-01", kind: "front", content_base64: JPEG, content_type: "image/jpeg" });
+    });
+    const id = measurementId("s@x.com", "2026-12-01");
+    expect(filesOf(id).length).toBe(1);
+    as("s@x.com", () => {
+      expect(photos(call(removeMeasurementPhoto, { date: "2026-12-01", kind: "front" }))).toEqual([false, false]);
+      expect(() => call(measurementPhoto, { date: "2026-12-01", kind: "front" })).toThrow();
+    });
+    expect(filesOf(id).length).toBe(0);
+  });
+
+  it("refuses a day without measurements, an unknown kind, a file that is not an image and a large one", () => {
+    setup();
+    as("s@x.com", () => {
+      expect(() => call(saveMeasurementPhoto, { date: "2026-12-05", kind: "front", content_base64: JPEG, content_type: "image/jpeg" })).toThrow();
+      call(saveMeasurement, { date: "2026-12-05", weight_kg: 90 });
+      expect(() => call(saveMeasurementPhoto, { date: "2026-12-05", kind: "back", content_base64: JPEG, content_type: "image/jpeg" })).toThrow();
+      expect(() => call(saveMeasurementPhoto, { date: "2026-12-05", kind: "front", content_base64: "aGVsbG8=", content_type: "text/plain" })).toThrow();
+      expect(() => call(saveMeasurementPhoto, { date: "2026-12-05", kind: "front", content_base64: "A".repeat(4 * 1024 * 1024), content_type: "image/jpeg" })).toThrow();
+      expect(photos(call(listMeasurements, {})[0])).toEqual([false, false]);
+    });
+  });
+
+  it("deletes the photos with the day's measurements", () => {
+    setup();
+    as("s@x.com", () => {
+      call(saveMeasurement, { date: "2026-12-01", weight_kg: 90 });
+      call(saveMeasurementPhoto, { date: "2026-12-01", kind: "front", content_base64: JPEG, content_type: "image/jpeg" });
+    });
+    const id = measurementId("s@x.com", "2026-12-01");
+    expect(filesOf(id).length).toBe(1);
+    as("s@x.com", () => { call(deleteMeasurement, { date: "2026-12-01" }); });
+    expect(filesOf(id).length).toBe(0);
   });
 });
 
