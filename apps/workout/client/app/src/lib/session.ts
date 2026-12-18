@@ -1,7 +1,7 @@
 // The session in progress, as the phone keeps it. It is born here (with or without signal) with the
 // same rows the server makes in startSession — one per planned set, keyed by item_key and set_no, one
 // for a timed item — so every save can be matched row by row whatever happens to the plan meanwhile.
-import type { Item, Session, SessionSet, Workout } from './types.ts';
+import type { Item, Session, SessionSet, WarmupItem, Workout } from './types.ts';
 
 export interface LocalSession {
 	client_id: string;
@@ -13,6 +13,9 @@ export interface LocalSession {
 	started_at: string;
 	/** The plan's items when the session started, for photos, rest and tips. */
 	items: Item[];
+	/** The workout's warm-up when the session started, done all at once; missing in a session kept before it existed. */
+	warmup?: WarmupItem[];
+	warmup_done_at?: string | null;
 	sets: SessionSet[];
 	/** The rest running now: it ends at `endsAt` (ms) whatever the screen did meanwhile. */
 	rest: { endsAt: number; item_key: string } | null;
@@ -81,16 +84,17 @@ export function newLocalSession(w: Workout, now: number, last: LastLoads = {}): 
 	const items = copy(w.items);
 	return {
 		client_id: uuid(), id: null, workout: w.id, workout_code: w.code, workout_title: w.title,
-		started_at: new Date(now).toISOString(), items, sets: plannedRows(items, last), rest: null
+		started_at: new Date(now).toISOString(), items, warmup: copy(w.warmup ?? []), warmup_done_at: null,
+		sets: plannedRows(items, last), rest: null
 	};
 }
 
 /** A session the server already has (reopened from `overview.open`), with the plan items to show it. */
-export function fromServer(s: Session, items: Item[]): LocalSession {
+export function fromServer(s: Session, items: Item[], warmup: WarmupItem[] = []): LocalSession {
 	return {
 		client_id: s.client_id, id: s.id, workout: s.workout ?? '', workout_code: s.workout_code ?? '',
 		workout_title: s.workout_title ?? '', started_at: s.started_at ?? new Date().toISOString(),
-		items: copy(items), sets: copy(s.sets), rest: null
+		items: copy(items), warmup: copy(warmup), warmup_done_at: s.warmup_done_at ?? null, sets: copy(s.sets), rest: null
 	};
 }
 
@@ -132,8 +136,15 @@ export function unmarkSet(s: LocalSession, item_key: string, set_no: number): Lo
 
 /** "Concluir tudo": every pending set as planned; sets already marked keep what was recorded. */
 export function completeAll(s: LocalSession, now = Date.now()): LocalSession {
-	return { ...s, rest: null, sets: s.sets.map((r) => (r.done ? r : done(s, r, now))) };
+	const warm = s.warmup?.length && !s.warmup_done_at ? { warmup_done_at: new Date(now).toISOString() } : {};
+	return { ...s, ...warm, rest: null, sets: s.sets.map((r) => (r.done ? r : done(s, r, now))) };
 }
+
+/** "Concluir aquecimento": the whole warm-up at once. */
+export const doWarmup = (s: LocalSession, now = Date.now()): LocalSession => ({ ...s, warmup_done_at: new Date(now).toISOString() });
+
+/** Takes the warm-up's check back. */
+export const undoWarmup = (s: LocalSession): LocalSession => ({ ...s, warmup_done_at: null });
 
 /** A value typed on a set's row, done or not. A load typed on one set also goes to every later set of that
  *  exercise not done yet, and to earlier sets whose load is still blank; sets already done keep theirs, and so
@@ -182,7 +193,7 @@ export function itemProgress(s: LocalSession, item_key: string): { done: number;
 	return { done: rows.filter((r) => r.done).length, total: rows.length };
 }
 
-export const hasProgress = (s: LocalSession) => s.sets.some((r) => r.done);
+export const hasProgress = (s: LocalSession) => !!s.warmup_done_at || s.sets.some((r) => r.done);
 
 /** The session's reference for the server: its id once known, else its client_id. */
 export const ref = (s: LocalSession): { session: string } | { client_id: string } =>
@@ -191,6 +202,8 @@ export const ref = (s: LocalSession): { session: string } | { client_id: string 
 export function toSaveArgs(s: LocalSession): object {
 	return {
 		...ref(s),
+		// Left out for a session kept before the warm-up existed, so the server keeps what it has.
+		warmup_done_at: s.warmup_done_at,
 		sets: s.sets.map((r) => ({
 			item_key: r.item_key, set_no: r.set_no, reps_done: r.reps_done, load_kg_done: r.load_kg_done,
 			minutes_done: r.minutes_done, done: r.done, done_at: r.done_at

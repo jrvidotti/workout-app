@@ -16,6 +16,7 @@ export function itemDTO(i: any) {
 export function workoutDTO(w: any) {
   return {
     id: w.id, code: w.code, title: w.title, sequence: w.sequence, active: !!w.active, notes: w.notes || null,
+    warmup: Array.isArray(w.warmup) ? w.warmup : [],
     items: (w.items || []).map(itemDTO),
   };
 }
@@ -41,7 +42,7 @@ export function sessionDTO(s: any) {
   return {
     id: s.id, workout: s.workout || null, workout_code: s.workout_code || null, workout_title: s.workout_title || null,
     date: s.date || null, started_at: s.started_at || null, finished_at: s.finished_at || null,
-    duration_sec: s.duration_sec ?? null, status: s.status, difficulty: s.difficulty ?? null, note: s.note || null,
+    duration_sec: s.duration_sec ?? null, warmup_done_at: s.warmup_done_at || null, status: s.status, difficulty: s.difficulty ?? null, note: s.note || null,
     client_id: s.client_id, sets: (s.sets || []).map(setDTO),
   };
 }

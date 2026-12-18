@@ -150,3 +150,5 @@ Write a message,Escreva uma mensagem
 You can only write your own records,Você só pode gravar os seus próprios registros,# apps/workout/lib/owned.ts:11
 {0} is required,{0} é obrigatório,# apps/workout/lib/owned.ts:18
 {0} not found,{0} não encontrado,# apps/workout/lib/owned.ts:20
+Warm-up,Aquecimento,# workout.doctypes.workout.workout.doctype
+Warm-up Done At,Aquecimento feito em,# workout.doctypes.workout_session.workout_session.doctype

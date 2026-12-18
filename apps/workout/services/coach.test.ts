@@ -119,6 +119,20 @@ describe("coach chat", () => {
     expect(last[last.length - 1].content[0].is_error).toBe(undefined);
   });
 
+  it("shows the warm-up of a workout change in the card", () => {
+    trainee("c@x.com");
+    workout("c@x.com", "A", 1);
+    const warmup = [{ name: "Bicicleta leve", amount: "5 min" }, { name: "Agachamento livre", amount: "2 × 15" }];
+    replies.push(msg([use("w1", "upsert_workout", { ...upsertA, warmup })], "tool_use"));
+    let v = say("c@x.com", "põe aquecimento");
+    let card = v.entries.find((e: any) => e.kind === "change");
+    expect(card.lines[card.lines.length - 1]).toBe("Aquecimento: Bicicleta leve (5 min), Agachamento livre (2 × 15)");
+    replies.push(msg([use("w2", "upsert_workout", { ...upsertA, warmup: [] })], "tool_use"));
+    v = say("c@x.com", "tira o aquecimento");
+    card = v.entries.find((e: any) => e.kind === "change" && e.id === "w2");
+    expect(card.lines[card.lines.length - 1]).toBe("Sem aquecimento");
+  });
+
   it("declines a change on Recusar, and on a new message instead", () => {
     trainee("c@x.com");
     const a = workout("c@x.com", "A", 1);

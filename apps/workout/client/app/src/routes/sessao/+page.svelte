@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { ArrowLeft, Check, CheckCheck, ChevronRight, Dumbbell, Repeat, Timer, X } from '@lucide/svelte';
+	import { ArrowLeft, Check, CheckCheck, ChevronRight, Dumbbell, Flame, Repeat, Timer, X } from '@lucide/svelte';
 	import { app } from '$lib/app.svelte';
 	import { errorText } from '$lib/api';
 	import DifficultyPicker from '$lib/components/DifficultyPicker.svelte';
@@ -39,6 +39,10 @@
 		if (confirm(`Desmarcar ${name}? As séries dele voltam a ficar pendentes.`)) app.unmarkItem(item_key);
 	}
 	const all = () => s && app.update(completeAll(s));
+	const warmup = $derived(s?.warmup ?? []);
+	function undoWarmup() {
+		if (confirm('Desmarcar o aquecimento?')) app.warmupUndo();
+	}
 
 	async function finish() {
 		if (!difficulty) return;
@@ -101,6 +105,44 @@
 	</header>
 
 	<main class="flex flex-col gap-3 px-4 pt-4 {s.rest ? 'pb-32' : 'pb-10'}">
+		{#if warmup.length}
+			{#if s.warmup_done_at}
+				<article class="flex items-center gap-3 rounded-2xl bg-surface p-3 opacity-70">
+					<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ground text-accent"><Flame size={20} /></span>
+					<span class="min-w-0 flex-1">
+						<span class="block font-semibold">Aquecimento feito</span>
+						<span class="block truncate text-sm text-muted">{warmup.map((m) => m.name).join(', ')}</span>
+					</span>
+					<button
+						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-done text-white"
+						aria-label="Aquecimento concluído. Desmarcar"
+						onclick={undoWarmup}><Check size={22} /></button
+					>
+				</article>
+			{:else}
+				<section class="rounded-2xl border-2 border-accent/40 bg-surface p-4" aria-label="Aquecimento">
+					<p class="label-caps flex items-center gap-1 text-accent"><Flame size={16} /> Aquecimento</p>
+					<ul class="mt-2 flex flex-col gap-2">
+						{#each warmup as m, i (i)}
+							<li class="flex items-start gap-3">
+								{#if m.images?.[0]}
+									<img src={m.images[0]} alt="" class="h-10 w-10 shrink-0 rounded-lg bg-ground object-cover" loading="lazy" />
+								{:else}
+									<span class="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent"></span>
+								{/if}
+								<span class="min-w-0 flex-1">
+									<span class="block font-medium">{m.name}{#if m.amount}<span class="text-muted"> · {m.amount}</span>{/if}</span>
+									{#if m.tips}<span class="block text-xs text-muted">{m.tips}</span>{/if}
+								</span>
+							</li>
+						{/each}
+					</ul>
+					<button class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white" onclick={() => app.warmupDone()}>
+						<Check size={18} /> Concluir aquecimento
+					</button>
+				</section>
+			{/if}
+		{/if}
 		{#each s.items as item, pos (item.item_key)}
 			{@const p = itemProgress(s, item.item_key)}
 			{@const complete = p.total > 0 && p.done === p.total}

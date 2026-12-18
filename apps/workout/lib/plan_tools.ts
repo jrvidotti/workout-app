@@ -90,6 +90,27 @@ function cleanItem(raw: any, i: number) {
   return item;
 }
 
+function cleanWarmup(raw: any, i: number) {
+  const at = `warmup[${i}]`;
+  if (!raw || typeof raw !== "object") fail(`${at} must be an object.`);
+  const exercise_id = text(raw.exercise_id, `${at}.exercise_id`, 80);
+  if (exercise_id && !EXERCISE_ID.test(exercise_id)) fail(`${at}.exercise_id must be the exact id the Free Exercise DB returned.`);
+  let images: string[] = [];
+  if (raw.images !== undefined && raw.images !== null) {
+    if (!Array.isArray(raw.images) || raw.images.length > 3) fail(`${at}.images must be a list of at most 3 addresses.`);
+    images = raw.images.map((u: any) => {
+      if (typeof u !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(u) || u.length > 500) fail(`${at}.images must hold https addresses.`);
+      return u;
+    });
+  }
+  return {
+    name: text(raw.name, `${at}.name`, 140, true),
+    amount: raw.amount === undefined || raw.amount === null ? null : text(String(raw.amount), `${at}.amount`, 40),
+    tips: text(raw.tips, `${at}.tips`, 500),
+    exercise_id, images,
+  };
+}
+
 function findByCode(owner: string, code: string): any | null {
   const rows = ddcore.db.getAll("Workout", { fields: ["id"], filters: [["user", "=", owner], ["code", "=", code]], limit: 1 } as any) as any[];
   return rows.length ? ddcore.getDoc("Workout", rows[0].id, SYSTEM) : null;
@@ -150,7 +171,7 @@ function summary(s: any) {
   return {
     id: s.id, date: s.date, workout_code: s.workout_code, workout_title: s.workout_title, status: s.status,
     duration_min: s.duration_sec ? Math.round(s.duration_sec / 60) : null, difficulty: s.difficulty ?? null, note: s.note || null,
-    sets_done: sets.filter((r: any) => r.done).length, sets_planned: sets.length,
+    sets_done: sets.filter((r: any) => r.done).length, sets_planned: sets.length, warmup_done: !!s.warmup_done_at,
   };
 }
 
@@ -234,6 +255,11 @@ export function upsertWorkout(owner: string, args: any) {
   const sequence = num(args.sequence, "sequence", 1, 99, true);
   if (!Array.isArray(args.items) || !args.items.length || args.items.length > 20) fail("items must list 1 to 20 exercises.");
   const items = args.items.map(cleanItem);
+  let warmup: any[] | undefined;
+  if (args.warmup !== undefined) {
+    if (args.warmup !== null && (!Array.isArray(args.warmup) || args.warmup.length > 8)) fail("warmup must list at most 8 movements (or [] for none).");
+    warmup = (args.warmup || []).map(cleanWarmup);
+  }
   const existing = findByCode(owner, code);
   const before = existing ? workoutDTO(existing) : null;
 
@@ -255,6 +281,8 @@ export function upsertWorkout(owner: string, args: any) {
   else if (!existing) doc.active = 1;
   if (args.notes !== undefined) doc.notes = text(args.notes, "notes", 1000);
   doc.items = items;
+  if (warmup !== undefined) doc.warmup = warmup;
+  else if (!existing) doc.warmup = [];
   if (existing) doc.save(SYSTEM); else doc.insert(SYSTEM);
   const after = workoutDTO(ddcore.getDoc("Workout", doc.id, SYSTEM));
   record(owner, doc.id, `${existing ? "Treino atualizado" : "Treino criado"}: ${code} (${title})`, reason, before, after);

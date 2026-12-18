@@ -3,7 +3,7 @@
 // sent through the queue, so a gym without signal loses nothing.
 import { Offline, ServerError, call, logout } from './api.ts';
 import { queue } from './queue.ts';
-import { completeItem, fromServer, markSet, newLocalSession, ref, toSaveArgs, uncompleteItem, type LocalSession } from './session.ts';
+import { completeItem, doWarmup, fromServer, undoWarmup, markSet, newLocalSession, ref, toSaveArgs, uncompleteItem, type LocalSession } from './session.ts';
 import { store } from './store.ts';
 import { SYNC_GRACE_MS, showPendingNotice } from './sync.ts';
 import type { Overview, Workout } from './types.ts';
@@ -113,7 +113,7 @@ class AppState {
 		}
 		if (queue.pending().some((op) => op.key === `finish:${open.client_id}` || op.key === `abandon:${open.client_id}`)) return;
 		const w = this.workout(open.workout);
-		this.setSession(fromServer(open, w?.items ?? []));
+		this.setSession(fromServer(open, w?.items ?? [], w?.warmup ?? []));
 	}
 
 	get workouts(): Workout[] {
@@ -170,6 +170,16 @@ class AppState {
 	markItem(item_key: string): void {
 		const s = this.session;
 		if (s) this.update(this.withRest(s, completeItem(s, item_key), item_key));
+	}
+
+	/** "Concluir aquecimento": the whole warm-up at once. */
+	warmupDone(): void {
+		if (this.session) this.update(doWarmup(this.session));
+	}
+
+	/** Takes the warm-up's check back. */
+	warmupUndo(): void {
+		if (this.session) this.update(undoWarmup(this.session));
 	}
 
 	/** Undoes "Concluir" on the list; a rest started by that exercise stops too. */

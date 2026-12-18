@@ -18,6 +18,7 @@ export default defineDoctype({
     { fieldname: "date", fieldtype: "Date", label: "Date", inListView: true },
     { fieldname: "started_at", fieldtype: "Datetime", label: "Started At" },
     { fieldname: "finished_at", fieldtype: "Datetime", label: "Finished At" },
+    { fieldname: "warmup_done_at", fieldtype: "Datetime", label: "Warm-up Done At" },
     { fieldname: "duration_sec", fieldtype: "Int", label: "Duration (s)", min: 0 },
     { fieldname: "status", fieldtype: "Select", label: "Status", options: ["In Progress", "Done", "Abandoned"], default: "In Progress", inListView: true },
     { fieldname: "difficulty", fieldtype: "Int", label: "Difficulty", min: 1, max: 5, inListView: true },

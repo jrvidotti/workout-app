@@ -88,6 +88,25 @@ describe("workout MCP server", () => {
     expect(o.profile.height_cm).toBe(null);
   });
 
+  it("keeps a warm-up per workout, done in one go, and keeps it when an update leaves it out", () => {
+    const WARM = [
+      { name: "Bicicleta leve", amount: "5 min" },
+      { name: "Agachamento sem peso", amount: "2 × 15", tips: "Devagar", exercise_id: "Bodyweight_Squat",
+        images: ["https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Bodyweight_Squat/0.jpg"] },
+    ];
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: [{ amount: "5 min" }], reason: "x" }).isError).toBe(true);
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: Array(9).fill(WARM[0]), reason: "x" }).isError).toBe(true);
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: [{ ...WARM[0], images: ["http://x/y.jpg"] }], reason: "x" }).isError).toBe(true);
+    const w = ok("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: WARM, reason: "aquecimento" }).workout;
+    expect(w.warmup).toEqual([
+      { name: "Bicicleta leve", amount: "5 min", tips: null, exercise_id: null, images: [] },
+      { name: "Agachamento sem peso", amount: "2 × 15", tips: "Devagar", exercise_id: "Bodyweight_Squat", images: WARM[1].images },
+    ]);
+    expect(ok("upsert_workout", { code: "A", title: "Pernas", items: [{ ...ITEM, load_kg: 60 }], reason: "carga" }).workout.warmup.length).toBe(2);
+    expect(ok("get_overview").plan.workouts[0].warmup[0].name).toBe("Bicicleta leve");
+    expect(ok("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: [], reason: "sem" }).workout.warmup).toEqual([]);
+  });
+
   it("sets the rotation and archives", () => {
     ok("upsert_workout", { code: "A", title: "A", sequence: 1, items: [ITEM], reason: "r" });
     ok("upsert_workout", { code: "B", title: "B", sequence: 2, items: [ITEM], reason: "r" });

@@ -151,6 +151,9 @@ export const saveSession = traineeMethod((args: any) => {
     if (row.done) row.done_at = inc.done_at ? siteStamp(parseInstant(inc.done_at, "done_at")) : (row.done_at || ddcore.utils.now());
     else row.done_at = null;
   }
+  if (args.warmup_done_at !== undefined) {
+    s.warmup_done_at = args.warmup_done_at ? siteStamp(parseInstant(args.warmup_done_at, "warmup_done_at")) : null;
+  }
   s.save(SYSTEM);
   return sessionDTO(ddcore.getDoc("Workout Session", s.id, SYSTEM));
 });

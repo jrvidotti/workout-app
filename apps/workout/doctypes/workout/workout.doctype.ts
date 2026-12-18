@@ -17,6 +17,8 @@ export default defineDoctype({
     { fieldname: "sequence", fieldtype: "Int", label: "Sequence", default: 1, inListView: true },
     { fieldname: "active", fieldtype: "Check", label: "Active", default: 1, inListView: true },
     { fieldname: "notes", fieldtype: "Small Text", label: "Notes" },
+    // Done in one go before the exercises: [{ name, amount, tips, exercise_id, images }].
+    { fieldname: "warmup", fieldtype: "JSON", label: "Warm-up" },
     { fieldname: "items", fieldtype: "Table", label: "Items", options: "Workout Item" },
   ],
   permissions: ownedPermissions,

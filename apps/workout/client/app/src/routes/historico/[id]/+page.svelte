@@ -62,7 +62,7 @@
 		<p class="text-sm text-warn" role="alert">{erro}</p>
 	{:else if s}
 		<p class="text-sm text-muted">
-			{s.date ? dayLabel(s.date) : ''}{s.duration_sec ? ` · ${duration(s.duration_sec)}` : ''}{s.difficulty ? ` · ${s.difficulty}: ${DIFFICULTY[s.difficulty - 1]}` : ''}
+			{s.date ? dayLabel(s.date) : ''}{s.duration_sec ? ` · ${duration(s.duration_sec)}` : ''}{s.difficulty ? ` · ${s.difficulty}: ${DIFFICULTY[s.difficulty - 1]}` : ''}{s.warmup_done_at ? ' · com aquecimento' : ''}
 		</p>
 		{#if s.note}<p class="rounded-xl bg-surface p-3 text-sm">{s.note}</p>{/if}
 		<ul class="flex flex-col gap-2">

@@ -20,6 +20,15 @@ export interface Item {
 	secondary_muscles?: string[];
 }
 
+/** One movement of a workout's warm-up, done all at once before the exercises. */
+export interface WarmupItem {
+	name: string;
+	amount: string | null;
+	tips: string | null;
+	exercise_id: string | null;
+	images: string[];
+}
+
 export interface Workout {
 	id: string;
 	code: string;
@@ -27,6 +36,8 @@ export interface Workout {
 	sequence: number;
 	active: boolean;
 	notes: string | null;
+	/** Missing on an older server. */
+	warmup?: WarmupItem[];
 	items: Item[];
 }
 
@@ -62,6 +73,8 @@ export interface Session {
 	difficulty: number | null;
 	note: string | null;
 	client_id: string;
+	/** When the warm-up was marked done; missing on an older server. */
+	warmup_done_at?: string | null;
 	sets: SessionSet[];
 }
 

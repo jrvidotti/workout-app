@@ -231,6 +231,11 @@ export function changeSummary(owner: string, name: string, input: any, compare =
     });
     const now = new Set(items.map(key));
     for (const it of before) if (!now.has(key(it))) lines.push(`Sai: ${it.name}`);
+    if (Array.isArray(input.warmup)) {
+      lines.push(input.warmup.length
+        ? "Aquecimento: " + input.warmup.map((m: any) => String(m?.name ?? "") + (m?.amount ? ` (${m.amount})` : "")).join(", ")
+        : "Sem aquecimento");
+    } else if (input.warmup === null) lines.push("Sem aquecimento");
     const verb = !compare ? "Treino" : rows.length ? "Alterar treino" : "Criar treino";
     return { title: `${verb} ${input.code ?? ""}: ${input.title ?? ""}`.trim(), lines };
   }

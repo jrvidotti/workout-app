@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeAll, completeItem, editSet, fromServer, hasProgress, itemProgress, markSet, uncheckSet, newLocalSession, plannedReps, toSaveArgs, uncompleteItem, unmarkSet } from './session.ts';
+import { completeAll, completeItem, doWarmup, undoWarmup, editSet, fromServer, hasProgress, itemProgress, markSet, uncheckSet, newLocalSession, plannedReps, toSaveArgs, uncompleteItem, unmarkSet } from './session.ts';
 import type { Workout } from './types.ts';
 
 const item = (over: object) => ({
@@ -246,5 +246,42 @@ describe('session', () => {
 		expect(plannedReps('2 minutos')).toBeNull();
 		expect(plannedReps('até a falha')).toBeNull();
 		expect(plannedReps('')).toBeNull();
+	});
+});
+
+describe('warm-up', () => {
+	const warmup = [{ name: 'Bicicleta leve', amount: '5 min', tips: null, exercise_id: null, images: [] }];
+	const W: Workout = { ...B, warmup };
+
+	it('a new session carries the workout warm-up, not done yet', () => {
+		const s = newLocalSession(W, NOW);
+		expect(s.warmup).toEqual(warmup);
+		expect(s.warmup_done_at).toBe(null);
+		expect(newLocalSession(B, NOW).warmup).toEqual([]);
+	});
+
+	it('doWarmup marks the whole warm-up at once, and undoWarmup takes it back; both go to the server', () => {
+		let s = doWarmup(newLocalSession(W, NOW), NOW);
+		expect(s.warmup_done_at).toBe(new Date(NOW).toISOString());
+		expect(toSaveArgs(s)).toMatchObject({ warmup_done_at: new Date(NOW).toISOString() });
+		expect(hasProgress(s)).toBe(true);
+		s = undoWarmup(s);
+		expect(s.warmup_done_at).toBe(null);
+		expect(toSaveArgs(s)).toMatchObject({ warmup_done_at: null });
+	});
+
+	it('completeAll also marks the warm-up when there is one', () => {
+		expect(completeAll(newLocalSession(W, NOW), NOW).warmup_done_at).toBe(new Date(NOW).toISOString());
+		expect(completeAll(newLocalSession(B, NOW), NOW).warmup_done_at).toBe(null);
+	});
+
+	it('fromServer keeps the warm-up done mark, and a session kept before the warm-up existed sends none', () => {
+		const srv = { id: 'S1', client_id: 'c', workout: 'W-B', workout_code: 'B', workout_title: 'x', started_at: null, sets: [], warmup_done_at: '2026-12-16T10:00:00.000Z' } as any;
+		const s = fromServer(srv, [], warmup);
+		expect(s.warmup).toEqual(warmup);
+		expect(s.warmup_done_at).toBe('2026-12-16T10:00:00.000Z');
+		const old = { ...newLocalSession(B, NOW) } as any;
+		delete old.warmup; delete old.warmup_done_at;
+		expect('warmup_done_at' in JSON.parse(JSON.stringify(toSaveArgs(old)))).toBe(false);
 	});
 });

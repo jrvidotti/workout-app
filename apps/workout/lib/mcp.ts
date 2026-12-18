@@ -27,6 +27,10 @@ export const INSTRUCTIONS = [
   "BMI) is what the person typed about themselves (get_profile reads it alone); weigh it when you build or change workouts, and ask when",
   "something that matters is missing. When the person tells you their profile data, offer to save it with update_profile, which creates the",
   "profile when there is none and changes only the fields sent (null clears one).",
+  "Each workout should have a short warm-up in upsert_workout's warmup: 3 to 6 movements (about 5 to 10 minutes in all) suited to",
+  "the muscles that workout trains, done in one go before the exercises (light cardio, mobility and light activation sets). Pick them",
+  "with search_exercises when you can (categories cardio or stretching) and copy the id and imageUrls; write name, amount and tips in",
+  "Brazilian Portuguese. The warm-up does not count in muscle balance.",
 ].join(" ");
 
 
@@ -34,6 +38,14 @@ const str = (description: string) => ({ type: "string", description });
 const object = (properties: any, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 const reasonProp = str("why this change, in Portuguese, shown to the person in the app");
 const dateProp = (d: string) => ({ type: "string", format: "date", description: d });
+
+const warmupSchema = object({
+  name: str("movement name in Portuguese, e.g. Bicicleta leve"),
+  amount: str("how much, e.g. 5 min or 2 × 15 (optional)"),
+  tips: str("short tip in Portuguese (optional)"),
+  exercise_id: str("Free Exercise DB id, exactly as it returned it (optional)"),
+  images: { type: "array", maxItems: 3, items: { type: "string" }, description: "the exercise's imageUrls (optional)" },
+}, ["name"]);
 
 const itemSchema = object({
   item_key: str("keep the item_key get_overview returned for an exercise that stays (optional)"),
@@ -77,11 +89,12 @@ export const MCP_TOOLS: McpTool[] = [
   },
   {
     name: "upsert_workout", title: "Create or update a workout", write: true,
-    description: "Creates the workout with this code, or replaces its title, order, notes and whole list of exercises. Only after the person agreed in the conversation.",
+    description: "Creates the workout with this code, or replaces its title, order, notes and whole list of exercises. warmup is the warm-up done in one go before the exercises: leave it out to keep the current one, send [] to remove it. Only after the person agreed in the conversation.",
     inputSchema: object({
       code: str("short code, e.g. A"), title: str("title in Portuguese, e.g. Pernas e glúteos"),
       sequence: { type: "integer", minimum: 1, maximum: 99, description: "place in the rotation" },
       active: { type: "boolean" }, notes: str("notes in Portuguese"),
+      warmup: { type: ["array", "null"], maxItems: 8, items: warmupSchema, description: "warm-up done in one go before the exercises; leave out to keep, [] to remove" },
       items: { type: "array", minItems: 1, maxItems: 20, items: itemSchema }, reason: reasonProp,
     }, ["code", "title", "items", "reason"]),
     handler: upsertWorkout,

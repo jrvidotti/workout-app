@@ -96,6 +96,20 @@ describe("saveSession and finishSession", () => {
     });
   });
 
+  it("records the warm-up as done in one go, and takes it back", () => {
+    const { a } = setup();
+    as("s@x.com", () => {
+      const s = call(startSession, { workout: a.id, client_id: "w1" });
+      expect(s.warmup_done_at).toBe(null);
+      let r = call(saveSession, { session: s.id, sets: [], warmup_done_at: "2026-12-17T21:00:00Z" });
+      expect(r.warmup_done_at).toBeTruthy();
+      r = call(saveSession, { session: s.id, sets: [] });
+      expect(r.warmup_done_at).toBeTruthy();
+      r = call(saveSession, { session: s.id, sets: [], warmup_done_at: null });
+      expect(r.warmup_done_at).toBe(null);
+    });
+  });
+
   it("finishes with a difficulty from 1 to 5 and moves the rotation on", () => {
     const { a, b } = setup();
     as("s@x.com", () => {
