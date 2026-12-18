@@ -38,8 +38,51 @@ function measurements(user: string, from?: string, to?: string) {
   if (from) filters.push(["date", ">=", from]);
   if (to) filters.push(["date", "<=", to]);
   return (ddcore.db.getAll("Body Measurement", {
-    fields: ["date", "weight_kg", "waist_cm", "note"], filters, orderBy: "date asc",
-  } as any) as any[]).map((m) => ({ date: m.date, weight_kg: m.weight_kg ?? null, waist_cm: m.waist_cm ?? null, note: m.note || null }));
+    fields: ["date", "weight_kg", "waist_cm", "note", "front_photo", "side_photo"], filters, orderBy: "date asc",
+  } as any) as any[]).map(measurementDTO);
+}
+
+/** A day's measurements for the phone. Photos say only whether they exist; measurementPhoto serves them. */
+function measurementDTO(m: any) {
+  return {
+    date: String(m.date).slice(0, 10), weight_kg: m.weight_kg ?? null, waist_cm: m.waist_cm ?? null, note: m.note || null,
+    front_photo: !!m.front_photo, side_photo: !!m.side_photo,
+  };
+}
+
+const PHOTO_FIELDS: Record<string, string> = { front: "front_photo", side: "side_photo" };
+const PHOTO_TYPES: Record<string, { ext: string; magic: string }> = {
+  "image/jpeg": { ext: "jpg", magic: "/9j/" },
+  "image/png": { ext: "png", magic: "iVBORw0KGgo" },
+  "image/webp": { ext: "webp", magic: "UklGR" },
+};
+// The phone shrinks a photo to about 1600 px before sending, a few hundred KB; this is the ceiling.
+const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+
+function photoField(kind: any): string {
+  const field = PHOTO_FIELDS[String(kind || "")];
+  if (!field) ddcore.throw(_("The photo must be front or side"), { title: _("Body Measurement") });
+  return field;
+}
+
+/** The caller's measurements on `date`, or an error: a photo goes with a day that has measurements. */
+function ownMeasurement(date: any): any {
+  const day = String(date || "").slice(0, 10);
+  const found = day ? ddcore.db.getAll("Body Measurement", {
+    fields: ["id"], filters: [["user", "=", me()], ["date", "=", day]], limit: 1,
+  } as any) as any[] : [];
+  if (!found.length) ddcore.throw(_("Save the weight or the waist of this day before the photo"), { type: "DoesNotExistError" });
+  return ddcore.getDoc("Body Measurement", found[0].id, SYSTEM);
+}
+
+/** Deletes the File row (and so the bytes) a photo field names, if it is attached to this measurement. */
+function dropPhoto(doc: any, field: string) {
+  const url = doc[field];
+  if (!url) return;
+  const rows = ddcore.db.getAll("File", {
+    fields: ["id"], filters: [["file_url", "=", url], ["attached_to_doctype", "=", "Body Measurement"], ["attached_to_id", "=", doc.id]], limit: 1,
+  } as any) as any[];
+  if (rows.length) ddcore.deleteDoc("File", rows[0].id, SYSTEM);
 }
 
 /** The key that ties one exercise across workouts: its Free Exercise DB id, else its name. */
@@ -225,7 +268,7 @@ export const saveMeasurement = traineeMethod((args: any) => {
   if (args.waist_cm !== undefined) doc.waist_cm = num(args.waist_cm);
   if (args.note !== undefined) doc.note = args.note || null;
   if (found.length) doc.save(SYSTEM); else doc.insert(SYSTEM);
-  return { date, weight_kg: doc.weight_kg ?? null, waist_cm: doc.waist_cm ?? null, note: doc.note || null };
+  return measurementDTO(doc);
 });
 
 export const deleteMeasurement = traineeMethod((args: any) => {
@@ -237,6 +280,44 @@ export const deleteMeasurement = traineeMethod((args: any) => {
   if (!found.length) ddcore.throw(_("{0} not found", [_("Body Measurement")]), { type: "DoesNotExistError" });
   ddcore.deleteDoc("Body Measurement", found[0].id, SYSTEM);
   return { ok: true };
+});
+
+/** Stores a front or side photo for a day that has measurements, replacing the one it had. Private to its owner. */
+export const saveMeasurementPhoto = traineeMethod((args: any) => {
+  const field = photoField(args.kind);
+  const type = PHOTO_TYPES[String(args.content_type || "")];
+  const data = String(args.content_base64 || "").replace(/^data:[^,]*,/, "");
+  if (!type || !data.startsWith(type.magic)) ddcore.throw(_("The photo must be a JPEG, PNG or WebP image"), { title: _("Body Measurement") });
+  if (data.length > Math.ceil(PHOTO_MAX_BYTES / 3) * 4) ddcore.throw(_("The photo is too large"), { title: _("Body Measurement") });
+  const doc = ownMeasurement(args.date);
+  // A Website User may upload only through a portal page's field, and this app has none: the file is
+  // stored by the system, attached to the caller's own day (checked above), and stays private.
+  const file: any = ddcore.runAs("Admin", () => ddcore.files.save({
+    doctype: "Body Measurement", id: doc.id, fieldname: field, filename: `${args.kind}.${type.ext}`,
+    contentBase64: data, contentType: args.content_type, isPrivate: true, maxBytes: PHOTO_MAX_BYTES, ignorePermissions: true,
+  } as any));
+  dropPhoto(doc, field);
+  doc[field] = file.file_url;
+  doc.save(SYSTEM);
+  return measurementDTO(doc);
+});
+
+/** One photo of the caller's day, as base64 for an <img>. */
+export const measurementPhoto = traineeMethod((args: any) => {
+  const field = photoField(args.kind);
+  const doc = ownMeasurement(args.date);
+  if (!doc[field]) ddcore.throw(_("{0} not found", [_("Photo")]), { type: "DoesNotExistError" });
+  const f: any = ddcore.files.read(doc[field], { maxBytes: PHOTO_MAX_BYTES, ignorePermissions: true } as any);
+  return { content_type: f.contentType, base64: f.base64 };
+});
+
+export const removeMeasurementPhoto = traineeMethod((args: any) => {
+  const field = photoField(args.kind);
+  const doc = ownMeasurement(args.date);
+  dropPhoto(doc, field);
+  doc[field] = null;
+  doc.save(SYSTEM);
+  return measurementDTO(doc);
 });
 
 export const saveCardio = traineeMethod((args: any) => insertCardio(me(), {

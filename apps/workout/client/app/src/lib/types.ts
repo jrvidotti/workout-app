@@ -83,6 +83,9 @@ export interface Measurement {
 	weight_kg: number | null;
 	waist_cm: number | null;
 	note: string | null;
+	/** Whether the day has a front or side photo; missing on an older server. */
+	front_photo?: boolean;
+	side_photo?: boolean;
 }
 
 export interface PlanChange {

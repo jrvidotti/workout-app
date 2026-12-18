@@ -152,3 +152,10 @@ You can only write your own records,Você só pode gravar os seus próprios regi
 {0} not found,{0} não encontrado,# apps/workout/lib/owned.ts:20
 Warm-up,Aquecimento,# workout.doctypes.workout.workout.doctype
 Warm-up Done At,Aquecimento feito em,# workout.doctypes.workout_session.workout_session.doctype
+Front Photo,Foto de frente,# workout.doctypes.body_measurement.body_measurement.doctype
+Photo,Foto,# apps/workout/services/app.ts
+Save the weight or the waist of this day before the photo,Salve o peso ou a cintura deste dia antes da foto,# apps/workout/services/app.ts
+Side Photo,Foto de perfil,# workout.doctypes.body_measurement.body_measurement.doctype
+The photo is too large,A foto é grande demais,# apps/workout/services/app.ts
+"The photo must be a JPEG, PNG or WebP image","A foto precisa ser uma imagem JPEG, PNG ou WebP",# apps/workout/services/app.ts
+The photo must be front or side,A foto precisa ser de frente ou de perfil,# apps/workout/services/app.ts
