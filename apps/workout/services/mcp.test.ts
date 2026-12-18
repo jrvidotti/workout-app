@@ -105,6 +105,9 @@ describe("workout MCP server", () => {
     expect(ok("upsert_workout", { code: "A", title: "Pernas", items: [{ ...ITEM, load_kg: 60 }], reason: "carga" }).workout.warmup.length).toBe(2);
     expect(ok("get_overview").plan.workouts[0].warmup[0].name).toBe("Bicicleta leve");
     expect(ok("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: [], reason: "sem" }).workout.warmup).toEqual([]);
+    // A client whose tool list predates warmup sends it as JSON text: read it the same way.
+    expect(ok("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: JSON.stringify(WARM), reason: "texto" }).workout.warmup.length).toBe(2);
+    expect(tool("upsert_workout", { code: "A", title: "Pernas", items: [ITEM], warmup: "bicicleta", reason: "x" }).isError).toBe(true);
   });
 
   it("sets the rotation and archives", () => {

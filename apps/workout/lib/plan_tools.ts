@@ -256,6 +256,10 @@ export function upsertWorkout(owner: string, args: any) {
   if (!Array.isArray(args.items) || !args.items.length || args.items.length > 20) fail("items must list 1 to 20 exercises.");
   const items = args.items.map(cleanItem);
   let warmup: any[] | undefined;
+  if (typeof args.warmup === "string") {
+    // A client that loaded the tool list before warmup existed sends it as JSON text.
+    try { args.warmup = JSON.parse(args.warmup); } catch { fail("warmup must list at most 8 movements (or [] for none)."); }
+  }
   if (args.warmup !== undefined) {
     if (args.warmup !== null && (!Array.isArray(args.warmup) || args.warmup.length > 8)) fail("warmup must list at most 8 movements (or [] for none).");
     warmup = (args.warmup || []).map(cleanWarmup);
